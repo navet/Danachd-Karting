@@ -1,0 +1,74 @@
+# HMT Karting development roadmap
+
+**Milestone 2 is ready for practice laps.** Press F5 to drive. For the pits, stay left at the final bend, follow the gold line past the assembly boxes and rejoin on the start straight.
+
+## Play
+
+Open `project.godot` in Godot and press **F5**. Alternatively, run these lines from this folder in PowerShell. The first command imports a fresh checkout.
+
+```powershell
+$godot = 'D:\Dev\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
+& $godot --headless --path . --import
+& $godot --path .
+```
+
+| Action | Keyboard | Xbox |
+| --- | --- | --- |
+| Accelerate | W or ↑ | RT |
+| Brake | S or ↓ | LT |
+| Steer | A/D or ←/→ | Left stick |
+| Return to the start | R | Y |
+| Open or close handling settings | F3 | Menu |
+
+### Tune the kart
+
+Open the panel before a corner to pause the drive. Use the mouse, arrow keys or Xbox D-pad to adjust the sliders. Choose **Save & drive**, or press F3 / Menu again, to resume with those settings. Your setup carries over to the next launch. **Restore defaults** restores the Bambino setup. The #42 tops out at 56 km/h (about 35 mph).
+
+| Increase this setting | What you should feel |
+| --- | --- |
+| Lift-off braking | The kart loses more speed when you release the accelerator. |
+| Brake strength | S, ↓ or LT stops the kart sooner. Partial LT progressively adds braking. The default is 17.5 m/s². |
+| Steering response | The kart turns in and straightens sooner. |
+| Lateral grip recovery | Sideways motion settles sooner after a correction. |
+| Cornering grip | The kart can hold a tighter line at the same speed. |
+
+## 1. First drive — ready to play
+
+- [x] Drive the orange #42 around a closed, full-scale greybox with a fixed-heading orthographic camera, speed readout and course map.
+- [x] Implement acceleration, braking, speed-dependent steering, lateral grip and grass response with a shared setup resource.
+- [x] Import and run the project with Godot 4.7.2. Pass the CLI checks, including a complete on-tarmac lap through gameplay input. Inspect the rendered 1280 × 720 start view.
+- [ ] **Keyboard playtest.** Accelerate down the straight. Brake before a hairpin, then repeat with a later braking point. Try short steering taps and check how much correction the exit needs.
+- [ ] **Xbox hardware playtest.** Compare half and full throttle, trail off LT into a hairpin, and try a small mid-corner steering correction.
+- [x] Driver approved the revised Bambino handling and requested milestone 2.
+
+| Feedback | Observation |
+| --- | --- |
+| Device and corner | |
+| Braking distance and turn-in | First review requested stronger lift-off braking and quicker steering. Both defaults were increased and can be adjusted in-game. |
+| Mid-corner grip and slide recovery | First review reported floaty steering. Follow-up drive approved 7.0 lift-off, 10.25 steering response, 16.0 lateral recovery and 25.0 cornering grip. These are the Bambino defaults. |
+| Camera framing and look-ahead | |
+
+The circuit is hand-plotted against the supplied overhead, using the Track A drawing for corner order and the championship’s 1,140 m figure for scale. Wall ends, kerb profiles, pit merges and building dimensions are estimates. [Track A drawing](https://racecollective.com/wp-content/uploads/listing-uploads/track-map/2019/12/Larkhall-circuit-plana-1024x714.jpg) · [Championship circuit guide](https://britishkartchampionships.org/events/honda-event-2-larkhall/)
+
+## 2. Complete Larkhall
+
+- [x] Carry the approved Bambino setup into the completed course and repeat the handling checks.
+- [x] Place twelve raised red-and-white kerb sections, four blue runoff areas, tyre walls, a marked pit lane, paddock, buildings and access roads using overhead references.
+- [x] Verify actual wheel contact on a kerb, driving onto runoff, a full-speed glancing wall impact and recovery, pit entry and exit, and three consecutive circuit laps. The Godot 4.7.2 CLI suite passes all 58 checks, including the driver's steering animation and the front wheels at both steering limits. The [start-line crossing](art/previews/start-line-crossing.png) also has checks for bridge visibility and support clearance.
+- [x] Re-route the lower return tyre wall and clear the full racing and pit widths. The marked lower-right hairpin now has an estimated 3° inward bank, tapered on entry and exit.
+- [x] Render and inspect the Larkhall art pass and the Blender-built #42 in Godot. Review the [start grid](art/previews/grid.png), [hairpin](art/previews/hairpin.png), [paddock](art/previews/paddock.png), [kart](art/previews/kart.png) and [exposed engine](art/previews/engine.png).
+- [ ] **Driver review.** Skim the striped kerb exiting the first complex, then try the pit lane on the next lap. Record any wall ends or merges that need moving.
+
+## 3. Timed laps
+
+- [ ] Start a flying lap on the first forward crossing. Show current lap, previous lap and personal best.
+- [ ] Require gates in order and reject shortcuts, reverse crossings and reset attempts.
+- [ ] Save the best valid time per layout. Beat a lap, restart, then verify the record survives. Cover invalid runs and persistence in isolated CLI tests.
+
+## 4. Prototype handoff
+
+- [ ] Run a fresh import, the headless main-scene smoke test and the complete regression suite.
+- [ ] Verify a timed lap, restart and PB reload on the playable build. Record keyboard and physical Xbox results.
+- [ ] Deliver the playable time trial with launch instructions and current validation results.
+
+AI opponents and career progression follow the time-trial handoff.
