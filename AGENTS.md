@@ -9,7 +9,7 @@ HMT Karting is a Godot 4.7.2 GDScript project. Press **F5** to drive the orange 
 | `kart/` | The fixed-step CharacterBody3D, editable club setup and visual steering adapter for the Blender-built Bambino. Physics consumes signed steering and separate throttle and brake strengths. |
 | `track/` | The hand-authored Larkhall centreline, kerbs, tyre walls, pits and paved-surface queries. The feature builder uses the aerial coordinates of the centreline. Tyre walls and buildings use physics layer 1. Four wheel probes read raised kerbs on layer 2 and road and banked verge geometry on layer 4. World units are metres. |
 | `camera/` | Fixed-heading orthographic follow camera, interpolation, speed look-ahead and reset snap. |
-| `race/` | The main scene, dependencies and restart. Add directional gate sequencing, session timing and PB storage here in milestone 3. |
+| `race/` | The main scene and restart, ordered directional timing gates, fixed-step lap clock and per-layout personal best storage. |
 | `ui/` | Speed, surface, map and control hints. Read gameplay state here. |
 | `tests/` | Godot CLI checks, including a reference lap through the live gameplay input path. |
 
@@ -32,4 +32,4 @@ $godot = 'D:\Dev\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_c
 & $godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd
 ```
 
-Check output for script or engine errors as well as exit status. The regression runner exits with 1 on failed checks. Keep test saves separate from player records when persistence is introduced. Record actual keyboard and Xbox hardware checks separately from automation.
+Check output for script or engine errors as well as exit status. The regression runner exits with 1 on failed checks. Keep test saves separate from player records by overriding the LapTiming node's record_path before the scene enters the tree. Record actual keyboard and Xbox hardware checks separately from automation.

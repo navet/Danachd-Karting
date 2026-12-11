@@ -8,6 +8,8 @@
 
 [ext_resource type="Script" path="res://ui/handling_panel.gd" id="6"]
 
+[ext_resource type="Script" path="res://race/lap_timing.gd" id="7"]
+
 [sub_resource type="Environment" id="World"]
 background_mode = 1
 background_color = Color(0.53, 0.65, 0.63, 1)
@@ -50,6 +52,9 @@ script = ExtResource("3")
 
 [node name="Camera" type="Camera3D" parent="."]
 script = ExtResource("4")
+
+[node name="LapTiming" type="Node" parent="."]
+script = ExtResource("7")
 
 [node name="Overlay" type="CanvasLayer" parent="."]
 

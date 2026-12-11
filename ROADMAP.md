@@ -1,6 +1,6 @@
 # HMT Karting development roadmap
 
-**Milestone 2 is ready for practice laps.** Press F5 to drive. For the pits, stay left at the final bend, follow the gold line past the assembly boxes and rejoin on the start straight.
+**Milestone 4 is ready for driver testing.** Launch [HMT Karting.exe](<build/windows/HMT Karting.exe>) or press F5 in Godot and cross the chequered line in the racing direction to start your first flying lap. For the pits, stay left at the final bend, follow the gold line past the assembly boxes and rejoin on the start straight.
 
 ## Play
 
@@ -54,21 +54,28 @@ The circuit is hand-plotted against the supplied overhead, using the Track A dra
 
 - [x] Carry the approved Bambino setup into the completed course and repeat the handling checks.
 - [x] Place twelve raised red-and-white kerb sections, four blue runoff areas, tyre walls, a marked pit lane, paddock, buildings and access roads using overhead references.
-- [x] Verify actual wheel contact on a kerb, driving onto runoff, a full-speed glancing wall impact and recovery, pit entry and exit, and three consecutive circuit laps. The Godot 4.7.2 CLI suite passes all 58 checks, including the driver's steering animation and the front wheels at both steering limits. The [start-line crossing](art/previews/start-line-crossing.png) also has checks for bridge visibility and support clearance.
+- [x] Verify actual wheel contact on a kerb, driving onto runoff, a full-speed glancing wall impact and recovery, pit entry and exit, and three consecutive circuit laps. The Godot CLI suite also covers the driver's steering animation and the front wheels at both steering limits. The [start-line crossing](art/previews/start-line-crossing.png) also has checks for bridge visibility and support clearance.
 - [x] Re-route the lower return tyre wall and clear the full racing and pit widths. The marked lower-right hairpin now has an estimated 3° inward bank, tapered on entry and exit.
 - [x] Render and inspect the Larkhall art pass and the Blender-built #42 in Godot. Review the [start grid](art/previews/grid.png), [hairpin](art/previews/hairpin.png), [paddock](art/previews/paddock.png), [kart](art/previews/kart.png) and [exposed engine](art/previews/engine.png).
 - [ ] **Driver review.** Skim the striped kerb exiting the first complex, then try the pit lane on the next lap. Record any wall ends or merges that need moving.
 
 ## 3. Timed laps
 
-- [ ] Start a flying lap on the first forward crossing. Show current lap, previous lap and personal best.
-- [ ] Require gates in order and reject shortcuts, reverse crossings and reset attempts.
-- [ ] Save the best valid time per layout. Beat a lap, restart, then verify the record survives. Cover invalid runs and persistence in isolated CLI tests.
+- [x] Start a flying lap on the first forward crossing. Show current lap, previous lap and personal best.
+- [x] Require gates in order and reject shortcuts, reverse crossings and reset attempts.
+- [x] Save the best valid time per layout. Beat a lap, restart, then verify the record survives. Cover invalid runs and persistence in isolated CLI tests.
+
+The [timing HUD](art/previews/time-trial.png) shows minutes, seconds and milliseconds. Opening the handling panel pauses the clock. A reset abandons the current lap and keeps the last valid lap and best. After a missed checkpoint or a reverse crossing, cross the start line forwards to begin again.
+
+Godot 4.7.2 passed 71 automated checks, including three consecutive timed laps. A separate graphical run recorded 2:32.758 and a new Godot process loaded the same best from an isolated test profile. Player records use `user://larkhall_track_a_pb.cfg`.
 
 ## 4. Prototype handoff
 
-- [ ] Run a fresh import, the headless main-scene smoke test and the complete regression suite.
-- [ ] Verify a timed lap, restart and PB reload on the playable build. Record keyboard and physical Xbox results.
-- [ ] Deliver the playable time trial with launch instructions and current validation results.
+- [x] Imported without an existing Godot cache, passed the 180-frame scene smoke test and passed all 77 regression checks on Godot 4.7.2.
+- [x] Exported the standalone Windows x64 game with its resources embedded and launched it graphically for 180 frames. The startup log was clear of errors.
+- [x] Ran simulated keyboard and Xbox device events against the exact embedded game data. The keyboard lap was 2:38.358 and the Xbox lap was 2:33.322. R and Y each returned the kart to the grid and retained the result. A new process reloaded the 2:33.322 PB from the isolated test record.
+- [x] Delivered the Windows executable and [launch instructions, controls and driver feedback sheet](README.md).
+- [ ] **Keyboard driver check.** Record braking and turn-in observations in the feedback sheet.
+- [ ] **Physical Xbox driver check.** Record the controller model, connection, trigger response and steering feel in the feedback sheet.
 
 AI opponents and career progression follow the time-trial handoff.

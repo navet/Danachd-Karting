@@ -14,5 +14,6 @@ extends Resource
 @export var wheelbase_m := 1.08
 @export var cornering_accel_mps2 := 25.0
 @export var slip_recovery_per_sec := 16.0
+@export var oversteer := 0.4
 @export var steer_rate := 10.25
 @export var grass_grip := 0.52

@@ -7,6 +7,7 @@ const CONTROLS := {
 	"steer_rate": ["Steering response", "/s", 2.0, 16.0, 0.25],
 	"slip_recovery_per_sec": ["Lateral grip recovery", "/s", 4.0, 32.0, 0.5],
 	"cornering_accel_mps2": ["Cornering grip", "m/s²", 10.0, 30.0, 0.5],
+	"oversteer": ["Oversteer", "", 0.0, 1.0, 0.05],
 }
 var profile_path := "user://handling.cfg"
 var setup: KartSetup
@@ -80,7 +81,8 @@ func set_slider(key: String, value: float) -> void:
 
 func change_value(value: float, key: String) -> void:
 	setup.set(key, value)
-	values[key].text = "%s %s" % [str(value), CONTROLS[key][1]]
+	var unit: String = CONTROLS[key][1]
+	values[key].text = str(value) if unit.is_empty() else "%s %s" % [str(value), unit]
 
 func restore_defaults() -> void:
 	for key: String in CONTROLS:

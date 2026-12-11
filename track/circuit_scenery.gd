@@ -52,8 +52,11 @@ func trackside(f, pixel: Vector2, scene: PackedScene, radius: float) -> void:
 			return
 
 func populate(f) -> void:
-	var tangent: Vector2 = (f.centre[1]-f.centre[0]).normalized()
-	place(BRIDGE,f.centre[0],atan2(-tangent.x,-tangent.y))
+	# The timing gantry sits just past the start line, level with the end of the
+	# first red tyre band on the turn-one outer wall.
+	var bridge_index: int = f.nearest_sample(Vector2(652, 555))
+	var tangent: Vector2 = (f.centre[(bridge_index + 1) % f.centre.size()] - f.centre[bridge_index]).normalized()
+	place(BRIDGE,f.centre[bridge_index],atan2(-tangent.x,-tangent.y))
 	for site in [Vector2(400,450),Vector2(435,458),Vector2(469,464),Vector2(540,484),Vector2(589,492),
 			Vector2(371,301),Vector2(412,311),Vector2(606,379),Vector2(645,391)]:
 		place(AWNING,f.from_plan(site),-0.24)

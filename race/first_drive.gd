@@ -3,12 +3,14 @@ extends Node3D
 @onready var track: LarkhallTrack = $Larkhall
 @onready var kart: PlayerKart = $Kart
 @onready var follow_camera = $Camera
+@onready var timing: LapTiming = $LapTiming
 @onready var hud = $Overlay/HUD
 
 func _ready() -> void:
 	kart.track = track
 	follow_camera.target = kart
-	hud.bind(kart, track)
+	timing.bind(kart, track)
+	hud.bind(kart, track, timing)
 	$Overlay/HandlingPanel.bind(kart.setup)
 	restart()
 
@@ -18,4 +20,5 @@ func _physics_process(_dt: float) -> void:
 
 func restart() -> void:
 	kart.place_at(track.spawn_pose)
+	timing.reset_attempt()
 	follow_camera.snap()

@@ -110,7 +110,11 @@ func drive_step(dt: float, command: float, gas: float, brake: float, grass: bool
 	var angle := deg_to_rad(lerpf(setup.low_speed_angle_deg, setup.high_speed_angle_deg, steering_fraction))
 	var desired_yaw := speed * tan(angle * steering) / setup.wheelbase_m
 	var grip_limit := setup.cornering_accel_mps2 * grip / maxf(speed, 1.0)
-	desired_yaw = clampf(desired_yaw, -grip_limit, grip_limit)
+	var excess := absf(desired_yaw) - grip_limit
+	if excess > 0.0:
+		# Turning harder than the rear tyres can hold: the tail steps out and the
+		# kart over-rotates. Oversteer scales how far past grip it is allowed to go.
+		desired_yaw = signf(desired_yaw) * (grip_limit + excess * setup.oversteer)
 	yaw_rate = lerpf(yaw_rate, desired_yaw, 1.0 - exp(-3.0 * setup.steer_rate * dt))
 	rotate_y(-yaw_rate * dt)
 

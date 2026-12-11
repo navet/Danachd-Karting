@@ -6,6 +6,7 @@ const MUTED := Color("#a9bab3")
 const ACCENT := Color("#ff8942")
 var kart: PlayerKart
 var track: LarkhallTrack
+var timing: LapTiming
 var outline := PackedVector2Array()
 var pit_outline := PackedVector2Array()
 var map_origin := Vector2.ZERO
@@ -17,9 +18,10 @@ func _ready() -> void:
 	bold.base_font = ThemeDB.fallback_font
 	bold.variation_embolden = 0.65
 
-func bind(driver: PlayerKart, circuit: LarkhallTrack) -> void:
+func bind(driver: PlayerKart, circuit: LarkhallTrack, clock: LapTiming) -> void:
 	kart = driver
 	track = circuit
+	timing = clock
 	var bounds := Rect2(track.line[0], Vector2.ZERO)
 	for p in track.line:
 		bounds = bounds.expand(p)
@@ -44,6 +46,13 @@ func _process(_dt: float) -> void:
 func label(at: Vector2, value: String, pixels: int, colour: Color, heavy := false) -> void:
 	draw_string(bold if heavy else ThemeDB.fallback_font, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels, colour)
 
+func lap_time(ms: int) -> String:
+	return "%d:%02d.%03d" % [ms / 60000, (ms / 1000) % 60, ms % 1000]
+
+func time_row(y: int, title: String, value: String, colour: Color) -> void:
+	label(Vector2(12, y), title, 13, MUTED)
+	draw_string(bold, Vector2(98, y), value, HORIZONTAL_ALIGNMENT_RIGHT, 116, 17, colour)
+
 func _draw() -> void:
 	if kart == null:
 		return
@@ -55,6 +64,20 @@ func _draw() -> void:
 	label(Vector2(8, 41), "42", 34, INK, true)
 	label(Vector2(71, 21), "HMT KARTING", 13, MUTED, true)
 	label(Vector2(70, 46), "Larkhall", 24, PAPER, true)
+
+	draw_set_transform(origin + Vector2(0, 64))
+	draw_rect(Rect2(0, 0, 226, 81), INK)
+	var current := "Cross start line"
+	if timing.state == LapTiming.State.RUNNING:
+		current = lap_time(roundi(timing.elapsed*1000))
+	elif timing.state == LapTiming.State.INVALID:
+		current = "Lap invalid"
+	time_row(21, "Current lap", current, ACCENT)
+	time_row(47, "Last lap", lap_time(timing.last_ms) if timing.last_ms > 0 else "—", PAPER)
+	time_row(72, "Personal best", lap_time(timing.best_ms) if timing.best_ms > 0 else "—", PAPER)
+	if timing.save_failed:
+		draw_rect(Rect2(0, 81, 226, 25), INK)
+		label(Vector2(12, 98), "Personal best could not be saved", 12, ACCENT)
 
 	draw_set_transform(Vector2(size.x - margin - 150, margin))
 	draw_rect(Rect2(0, 0, 150, 146), INK)

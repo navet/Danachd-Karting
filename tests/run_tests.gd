@@ -20,6 +20,8 @@ func run() -> void:
 	var race = FIRST_DRIVE.instantiate()
 	var panel = race.get_node("Overlay/HandlingPanel")
 	panel.profile_path = "user://test_handling_%d_%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var record_path := "user://test_pb_%d_%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	race.get_node("LapTiming").record_path = record_path
 	root.add_child(race)
 	var kart: PlayerKart = race.kart
 	var track: LarkhallTrack = race.track
@@ -65,9 +67,17 @@ func run() -> void:
 	for i in 120:
 		kart.drive_step(STEP, 1, 0, 0, false)
 	check(kart.global_basis.is_equal_approx(Basis.IDENTITY), "stationary steering cannot spin the kart")
-	var slow_yaw := settled_yaw(kart, 9)
-	var fast_yaw := settled_yaw(kart, 15)
-	check(slow_yaw > fast_yaw * 1.5 and fast_yaw > 0.4, "tight low-speed turns and reduced high-speed yaw")
+	var low_yaw := settled_yaw(kart, 9, 0.3)
+	var high_yaw := settled_yaw(kart, 15, 0.3)
+	check(15.0 * low_yaw > 9.0 * high_yaw, "speed-sensitive steering widens the high-speed turn")
+	var grip_limit := kart.setup.cornering_accel_mps2 / 15.0
+	var spin_yaw := settled_yaw(kart, 15, 1.0)
+	check(spin_yaw > grip_limit * 1.3, "too-sharp steering at speed spins the kart past grip")
+	var base_oversteer: float = kart.setup.oversteer
+	kart.setup.oversteer = 1.0
+	var harder_yaw := settled_yaw(kart, 15, 1.0)
+	check(harder_yaw > spin_yaw, "oversteer slider increases the spin")
+	kart.setup.oversteer = base_oversteer
 	kart.place_at(Transform3D.IDENTITY)
 	kart.drive_step(STEP, 1, 0, 0, false)
 	check(kart.steering > 0.1 and kart.steering < 0.2, "steering responds in the first physics tick")
@@ -82,6 +92,7 @@ func run() -> void:
 
 	test_driver_rig(kart)
 	test_bindings()
+	await test_device_inputs(race)
 	race.restart()
 	Input.action_press("throttle")
 	for i in 60:
@@ -94,12 +105,69 @@ func run() -> void:
 	Input.action_release("reset_kart")
 	check(kart.global_position.distance_to(origin.origin) < 0.01 and kart.velocity.is_zero_approx(), "reset action restores the kart and clears momentum")
 	check(race.follow_camera.focus.distance_to(origin.origin) < 0.15, "camera snaps back on reset")
-	await test_tuner(panel, kart)
+	await test_tuner(panel, kart, record_path)
 	await test_track_features(kart, track)
-	kart.place_at(track.spawn_pose)
+	race.restart()
 	await drive_reference_lap(kart, track)
+	check(race.timing.completed == 3 and race.timing.last_ms > 0 and race.timing.best_ms <= race.timing.last_ms, "three live finish crossings record three timed laps")
+	await test_lap_timing(race)
+	if FileAccess.file_exists(record_path):
+		DirAccess.remove_absolute(record_path)
 	print("%d/%d checks passed" % [total - failures, total])
 	quit(1 if failures else 0)
+
+# Deterministic positions on the real racing line exercise sub-tick timing and
+# record replacement independently of the reference driver's pace.
+func sample_lap(clock: LapTiming, track: LarkhallTrack, dt: float) -> void:
+	for i in range(1, track.line.size()):
+		clock.advance(track.line[i], dt)
+	clock.advance(track.line[0], dt)
+
+func test_lap_timing(race) -> void:
+	var track: LarkhallTrack = race.track
+	var clock: LapTiming = race.timing
+	var line := track.line[0]
+	var direction := (track.line[1]-line).normalized()
+	var side := direction.orthogonal()
+	var last := clock.last_ms
+	var best := clock.best_ms
+	race.restart()
+	check(clock.state == LapTiming.State.WAITING and clock.last_ms == last and clock.best_ms == best, "grid reset cancels only the current attempt")
+	clock.advance(line-direction, STEP)
+	clock.advance(line+direction*3, STEP)
+	check(clock.state == LapTiming.State.RUNNING and is_equal_approx(clock.elapsed, STEP*0.75), "first forward crossing starts a flying lap at the interpolated instant")
+	var before_pause := clock.elapsed
+	paused = true
+	for i in 8:
+		await physics_frame
+	paused = false
+	check(clock.elapsed == before_pause, "lap clock freezes while driving is paused")
+	clock.advance(line-direction, STEP)
+	check(clock.state == LapTiming.State.INVALID and clock.last_ms == last and clock.best_ms == best, "reverse finish crossing invalidates the attempt")
+	clock.advance(line, STEP)
+	clock.advance(track.line[track.line.size()/2], STEP)
+	check(clock.state == LapTiming.State.INVALID, "skipping ordered checkpoints invalidates the lap")
+	clock.advance(line-direction, STEP)
+	clock.advance(line, STEP)
+	check(clock.state == LapTiming.State.RUNNING and clock.completed == 3, "an invalid lap can start fresh without posting a time")
+	race.restart()
+	clock.advance(line+side*7-direction, STEP)
+	clock.advance(line+side*7+direction, STEP)
+	check(clock.state == LapTiming.State.WAITING, "crossing beside the finish stripe cannot start the timer")
+	race.restart()
+	clock.advance(line, STEP)
+	sample_lap(clock, track, 0.2)
+	var fast := roundi(track.line.size()*0.2*1000)
+	check(clock.last_ms == fast and clock.best_ms == fast and not clock.save_failed, "faster valid lap replaces the saved PB to the millisecond")
+	sample_lap(clock, track, 0.3)
+	check(clock.last_ms > fast and clock.best_ms == fast, "slower valid lap updates last and retains the faster PB")
+	var fresh = FIRST_DRIVE.instantiate()
+	fresh.get_node("LapTiming").record_path = clock.record_path
+	fresh.get_node("Overlay/HandlingPanel").profile_path = ""
+	root.add_child(fresh)
+	check(fresh.timing.best_ms == fast and fresh.timing.last_ms == 0 and fresh.timing.state == LapTiming.State.WAITING, "a fresh time-trial session loads the saved layout PB")
+	fresh.queue_free()
+	await process_frame
 
 func test_driver_rig(kart: PlayerKart) -> void:
 	var arm := kart.model.find_child("Forearm",true,false) as MeshInstance3D
@@ -118,7 +186,7 @@ func test_driver_rig(kart: PlayerKart) -> void:
 	check(head_angles[0] > 0.12 and absf(head_angles[1]) < 0.03 and head_angles[2] < -0.12,"driver looks into a turn and returns to centre")
 	kart.model.set_steer(0.0)
 
-func test_tuner(panel: PanelContainer, kart: PlayerKart) -> void:
+func test_tuner(panel: PanelContainer, kart: PlayerKart, record_path: String) -> void:
 	var key := InputEventKey.new()
 	key.keycode = KEY_F3
 	key.pressed = true
@@ -144,6 +212,7 @@ func test_tuner(panel: PanelContainer, kart: PlayerKart) -> void:
 	var second_race = FIRST_DRIVE.instantiate()
 	var second_panel = second_race.get_node("Overlay/HandlingPanel")
 	second_panel.profile_path = panel.get("profile_path")
+	second_race.get_node("LapTiming").record_path = record_path
 	root.add_child(second_race)
 	check(is_equal_approx(second_race.kart.setup.lift_off_mps2, 10), "profile reloads when a new session starts")
 	check(is_equal_approx(second_race.kart.setup.brake_mps2, 22), "brake strength persists across sessions")
@@ -157,6 +226,7 @@ func test_tuner(panel: PanelContainer, kart: PlayerKart) -> void:
 	legacy.save(panel.get("profile_path"))
 	var legacy_race = FIRST_DRIVE.instantiate()
 	legacy_race.get_node("Overlay/HandlingPanel").profile_path = panel.get("profile_path")
+	legacy_race.get_node("LapTiming").record_path = record_path
 	root.add_child(legacy_race)
 	check(is_equal_approx(legacy_race.kart.setup.steer_rate, 11.25) and is_equal_approx(legacy_race.kart.setup.brake_mps2, 17.5), "existing profiles retain their steering and gain the new brake default")
 	legacy_race.queue_free()
@@ -323,12 +393,85 @@ func test_barrier_clearance(track: LarkhallTrack) -> void:
 	check(main_clearance > 0.15, "every tyre-wall segment clears the full racing surface")
 	check(pit_clearance > 0.15, "every tyre-wall segment clears the full pit lane")
 
-func settled_yaw(kart: PlayerKart, speed: float) -> float:
+func settled_yaw(kart: PlayerKart, speed: float, steer := 1.0) -> float:
 	kart.place_at(Transform3D.IDENTITY)
 	for i in 60:
 		kart.velocity = -kart.basis.z * speed
-		kart.drive_step(STEP, 1.0, 0.0, 0.0, false)
+		kart.drive_step(STEP, steer, 0.0, 0.0, false)
 	return kart.yaw_rate
+
+# Feed device events through Godot's InputMap before sampling the running kart.
+func send_key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func send_axis(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = 1
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func test_device_inputs(race) -> void:
+	var kart: PlayerKart = race.kart
+	race.restart()
+	send_key(KEY_W, true)
+	for i in 60:
+		await physics_frame
+	var speed := kart.velocity.length()
+	send_key(KEY_D, true)
+	for i in 4:
+		await physics_frame
+	check(speed > 4 and kart.steering > 0.2 and not race.hud.pad_active, "W and D move and steer the kart with keyboard hints")
+	send_key(KEY_D, false)
+	send_key(KEY_W, false)
+	send_key(KEY_DOWN, true)
+	for i in 12:
+		await physics_frame
+	check(kart.velocity.length() < speed-1.0, "Down-arrow braking slows the moving kart")
+	send_key(KEY_DOWN, false)
+	send_key(KEY_R, true)
+	await physics_frame
+	await physics_frame
+	check(kart.position.distance_to(race.track.spawn_pose.origin) < 0.01, "R returns the kart to the grid")
+	send_key(KEY_R, false)
+
+	send_axis(JOY_AXIS_TRIGGER_RIGHT, 0.5)
+	send_axis(JOY_AXIS_LEFT_X, -0.45)
+	for i in 24:
+		await physics_frame
+	var half_throttle := Input.get_action_strength("throttle")
+	check(half_throttle > 0.4 and half_throttle < 0.6 and kart.velocity.length() > 0.05 and kart.steering < -0.15 and kart.steering > -0.6 and race.hud.pad_active, "Xbox partial RT and left stick drive through controller slot 1")
+	send_axis(JOY_AXIS_LEFT_X, 0.0)
+	send_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	for i in 36:
+		await physics_frame
+	speed = kart.velocity.length()
+	send_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	send_axis(JOY_AXIS_TRIGGER_LEFT, 0.5)
+	for i in 8:
+		await physics_frame
+	var half_brake := Input.get_action_strength("brake")
+	check(half_brake > 0.4 and half_brake < 0.6 and kart.velocity.length() < speed-0.5 and is_zero_approx(kart.steering), "Xbox half LT slows the kart with the stick centred")
+	send_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	var button := InputEventJoypadButton.new()
+	button.device = 1
+	button.button_index = JOY_BUTTON_Y
+	button.pressed = true
+	Input.parse_input_event(button)
+	Input.flush_buffered_events()
+	await physics_frame
+	await physics_frame
+	check(kart.position.distance_to(race.track.spawn_pose.origin) < 0.01, "Xbox Y resets from controller slot 1")
+	button = button.duplicate()
+	button.pressed = false
+	Input.parse_input_event(button)
+	Input.flush_buffered_events()
 
 func test_bindings() -> void:
 	var key_sets := {
@@ -360,7 +503,7 @@ func test_bindings() -> void:
 func drive_reference_lap(kart: PlayerKart, track: LarkhallTrack) -> void:
 	var count := track.line.size()
 	var progress := count - 4
-	var finish := progress + 3 * count
+	var finish := 4 * count + 2 # First crossing starts the clock; the next three finish laps.
 	var all_on_road := true
 	for tick in 40500:
 		var point := Vector2(kart.position.x, kart.position.z)

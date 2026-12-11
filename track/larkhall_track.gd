@@ -28,6 +28,7 @@ const PLAN := [
 	Vector2(363, 587), Vector2(362, 565), Vector2(372, 545), Vector2(389, 532),
 	Vector2(410, 526), Vector2(434, 530)
 ]
+const LAYOUT_ID := "larkhall_track_a"
 const LAP_METRES := 1140.0
 const HALF_WIDTH := 4.0
 var line := PackedVector2Array()
@@ -61,6 +62,11 @@ func _ready() -> void:
 
 static func world_point(p: Vector2, y := 0.0) -> Vector3:
 	return Vector3(p.x, y, p.y)
+
+func timing_half_width(index: int) -> float:
+	# The transponder at kart centre can ride the raised kerb. The finish gate
+	# covers only the chequered stripe, keeping the adjacent pit exit separate.
+	return HALF_WIDTH if index == 0 else HALF_WIDTH + 0.95
 
 func is_on_road(location: Vector3) -> bool:
 	var position_2d := Vector2(location.x, location.z)
