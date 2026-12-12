@@ -110,7 +110,9 @@ func run() -> void:
 	race.restart()
 	await drive_reference_lap(kart, track)
 	check(race.timing.completed == 3 and race.timing.last_ms > 0 and race.timing.best_ms <= race.timing.last_ms, "three live finish crossings record three timed laps")
+	await test_ghost(race)
 	await test_lap_timing(race)
+	test_legacy_ghost(race)
 	if FileAccess.file_exists(record_path):
 		DirAccess.remove_absolute(record_path)
 	print("%d/%d checks passed" % [total - failures, total])
@@ -159,15 +161,75 @@ func test_lap_timing(race) -> void:
 	sample_lap(clock, track, 0.2)
 	var fast := roundi(track.line.size()*0.2*1000)
 	check(clock.last_ms == fast and clock.best_ms == fast and not clock.save_failed, "faster valid lap replaces the saved PB to the millisecond")
+	var fast_replay := clock.best_ghost
 	sample_lap(clock, track, 0.3)
+	check(clock.best_ghost == fast_replay and clock.ghost_ms == fast, "slower attempt retains the faster recorded trajectory")
 	check(clock.last_ms > fast and clock.best_ms == fast, "slower valid lap updates last and retains the faster PB")
 	var fresh = FIRST_DRIVE.instantiate()
 	fresh.get_node("LapTiming").record_path = clock.record_path
 	fresh.get_node("Overlay/HandlingPanel").profile_path = ""
 	root.add_child(fresh)
 	check(fresh.timing.best_ms == fast and fresh.timing.last_ms == 0 and fresh.timing.state == LapTiming.State.WAITING, "a fresh time-trial session loads the saved layout PB")
+	check(fresh.timing.best_ghost.frames == fast_replay.frames and fresh.timing.ghost_ms == fast, "a new session loads the exact saved ghost samples")
 	fresh.queue_free()
 	await process_frame
+
+func test_ghost(race) -> void:
+	var clock: LapTiming = race.timing
+	var ghost: GhostKart = race.get_node("Ghost")
+	var replay := clock.best_ghost
+	check(clock.ghost_ms == clock.best_ms and replay.frames.size() > 100*GhostLap.STRIDE and absf(replay.duration()*1000-clock.best_ms) < 1, "live best lap records a complete timestamped ghost")
+	if replay.frames.is_empty():
+		return
+	var forward := clock.directions[0]
+	var start := replay.pose_at(0).origin
+	var end := replay.pose_at(replay.frames.size()-GhostLap.STRIDE).origin
+	check(absf(Vector2(start.x,start.z).dot(forward)) < 0.001 and absf(Vector2(end.x,end.z).dot(forward)) < 0.001, "both ghost endpoints lie on the interpolated finish crossing")
+	var i := replay.offset_at(replay.duration()*0.5)
+	var j := i+GhostLap.STRIDE
+	clock.elapsed = (replay.frames[i]+replay.frames[j])*0.5
+	ghost.update_playback()
+	var midpoint := replay.pose_at(i).origin.lerp(replay.pose_at(j).origin, 0.5)
+	check(ghost.visible and ghost.position.distance_to(midpoint)<0.001 and ghost.find_children("*", "CollisionObject3D", true, false).is_empty(), "visible ghost interpolates the recorded line without colliders")
+	race.restart()
+	await physics_frame
+	await physics_frame
+	check(not ghost.visible and clock.best_ghost == replay, "reset hides the ghost and keeps the recording")
+	send_key(KEY_G, true)
+	await physics_frame
+	await physics_frame
+	send_key(KEY_G, false)
+	check(not ghost.enabled, "G disables playback")
+	var x := InputEventJoypadButton.new()
+	x.device = 1
+	x.button_index = JOY_BUTTON_X
+	x.pressed = true
+	Input.parse_input_event(x)
+	Input.flush_buffered_events()
+	await physics_frame
+	await physics_frame
+	check(ghost.enabled, "Xbox X enables playback from another controller slot")
+	x = x.duplicate()
+	x.pressed = false
+	Input.parse_input_event(x)
+	Input.flush_buffered_events()
+
+func test_legacy_ghost(race) -> void:
+	var config := ConfigFile.new()
+	config.set_value("time_trial", "best_ms", 100000)
+	var path: String = race.timing.record_path + ".legacy"
+	config.save(path)
+	var fresh = FIRST_DRIVE.instantiate()
+	fresh.get_node("LapTiming").record_path = path
+	fresh.get_node("Overlay/HandlingPanel").profile_path = ""
+	root.add_child(fresh)
+	var clock: LapTiming = fresh.timing
+	check(clock.best_ms == 100000 and clock.ghost_ms == 0, "legacy time-only PB loads without inventing a replay")
+	clock.advance(fresh.track.line[0], STEP)
+	sample_lap(clock, fresh.track, 0.2)
+	check(clock.best_ms == 100000 and clock.ghost_ms == clock.last_ms and clock.ghost_ms > clock.best_ms, "first recorded lap supplies a ghost while preserving a faster historical PB")
+	DirAccess.remove_absolute(path)
+	fresh.queue_free()
 
 func test_driver_rig(kart: PlayerKart) -> void:
 	var arm := kart.model.find_child("Forearm",true,false) as MeshInstance3D

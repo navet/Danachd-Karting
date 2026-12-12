@@ -78,4 +78,9 @@ Godot 4.7.2 passed 71 automated checks, including three consecutive timed laps. 
 - [ ] **Keyboard driver check.** Record braking and turn-in observations in the feedback sheet.
 - [ ] **Physical Xbox driver check.** Record the controller model, connection, trigger response and steering feel in the feedback sheet.
 
+## Personal-best ghost
+
+- [x] Record and replay the fastest valid driven lap across sessions, including steering and the banked corner. Toggle the ghost with G or Xbox X.
+- [x] All 87 automated checks passed. A separate session loaded a 2:32.758 replay from an isolated record and rendered it beside the live kart. [Driving-camera preview](art/previews/pb-ghost.png)
+
 AI opponents and career progression follow the time-trial handoff.

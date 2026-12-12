@@ -16,6 +16,7 @@ A kart-racing time trial built in Godot 4.7.2. Drive the orange **#42 Bambino** 
 | Accelerate | W or ↑ | RT |
 | Brake | S or ↓ | LT |
 | Steer | A / D or ← / → | Left stick |
+| Show or hide ghost | G | X |
 | Reset to grid | R | Y |
 | Pause & tune handling | F3 | Menu |
 
@@ -23,7 +24,9 @@ A kart-racing time trial built in Godot 4.7.2. Drive the orange **#42 Bambino** 
 
 Cross the chequered line in the racing direction to start a flying lap. The clock tracks the **current lap**, **last lap** and **personal best**. Checkpoints must be crossed in order — reversing, skipping a gate or cutting invalidates the lap, so cross the line forwards again to start a fresh attempt. A quicker valid lap is saved automatically per layout (`user://larkhall_track_a_pb.cfg`), and resetting to the grid keeps your completed times.
 
-![Lap timer in the HUD](art/previews/time-trial.png)
+A translucent aqua kart replays your fastest recorded valid lap. It starts with your lap clock and has no collision. Press **G** or **Xbox X** to hide or show it. The Ghost row gives its lap time. If your existing PB predates replays, your next valid lap supplies the first ghost and your historical PB stays on the board.
+
+![The orange Bambino chasing its saved ghost at Larkhall](art/previews/pb-ghost.png)
 
 ## Handling tuning
 

@@ -10,7 +10,8 @@ func _ready() -> void:
 	kart.track = track
 	follow_camera.target = kart
 	timing.bind(kart, track)
-	hud.bind(kart, track, timing)
+	$Ghost.timing = timing
+	hud.bind(kart, track, timing, $Ghost)
 	$Overlay/HandlingPanel.bind(kart.setup)
 	restart()
 

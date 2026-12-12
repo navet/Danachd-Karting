@@ -7,6 +7,7 @@ const ACCENT := Color("#ff8942")
 var kart: PlayerKart
 var track: LarkhallTrack
 var timing: LapTiming
+var ghost: GhostKart
 var outline := PackedVector2Array()
 var pit_outline := PackedVector2Array()
 var map_origin := Vector2.ZERO
@@ -18,10 +19,11 @@ func _ready() -> void:
 	bold.base_font = ThemeDB.fallback_font
 	bold.variation_embolden = 0.65
 
-func bind(driver: PlayerKart, circuit: LarkhallTrack, clock: LapTiming) -> void:
+func bind(driver: PlayerKart, circuit: LarkhallTrack, clock: LapTiming, replay: GhostKart) -> void:
 	kart = driver
 	track = circuit
 	timing = clock
+	ghost = replay
 	var bounds := Rect2(track.line[0], Vector2.ZERO)
 	for p in track.line:
 		bounds = bounds.expand(p)
@@ -75,9 +77,16 @@ func _draw() -> void:
 	time_row(21, "Current lap", current, ACCENT)
 	time_row(47, "Last lap", lap_time(timing.last_ms) if timing.last_ms > 0 else "—", PAPER)
 	time_row(72, "Personal best", lap_time(timing.best_ms) if timing.best_ms > 0 else "—", PAPER)
+	draw_rect(Rect2(0, 81, 226, 25), INK)
+	var ghost_status := "Set a lap"
+	if not ghost.enabled:
+		ghost_status = "Off"
+	elif timing.ghost_ms > 0:
+		ghost_status = lap_time(timing.ghost_ms)
+	time_row(100, "X  Ghost" if pad_active else "G  Ghost", ghost_status, Color("#80dce5"))
 	if timing.save_failed:
-		draw_rect(Rect2(0, 81, 226, 25), INK)
-		label(Vector2(12, 98), "Personal best could not be saved", 12, ACCENT)
+		draw_rect(Rect2(0, 106, 226, 25), INK)
+		label(Vector2(12, 123), "Personal best could not be saved", 12, ACCENT)
 
 	draw_set_transform(Vector2(size.x - margin - 150, margin))
 	draw_rect(Rect2(0, 0, 150, 146), INK)
