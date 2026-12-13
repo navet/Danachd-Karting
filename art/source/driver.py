@@ -152,7 +152,7 @@ def build_helmet():
             lambda a: sweep(a)-.027*width(a), lambda a: sweep(a),
             lambda a: sweep(a)+.008*width(a), lambda a: sweep(a)+.047*width(a)
         ], [BLUE, SHELL, ORANGE], .0025)
-    label("Helmet number", "42", (0,-.206,-.012), .074, BLUE, (math.pi/2+.12,0,0))
+    # The rear number is attached to this animated mesh in Godot.
     # Visor ends round off ahead of the hinge, leaving room for the chin bar.
     def shield(name, span, steps, materials, extra):
         arc = [math.radians(span*(i/20-1)) for i in range(41)]

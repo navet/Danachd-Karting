@@ -9,8 +9,11 @@ const ORANGE := Color("#fb4f14")
 const CREAM := Color("#f7f3ed")
 const PAPER := Color("#fffaf5")
 const PALE := Color("#bfd0d5")
-const TITLE_RECTS := [Rect2(53, 380, 347, 68), Rect2(53, 451, 347, 68), Rect2(53, 522, 347, 68)]
-const LOG_RECTS := [Rect2(858, 637, 374, 64), Rect2(48, 637, 122, 64), Rect2(188, 637, 145, 64)]
+var driver: DriverProfile
+const LOG_RECTS := [Rect2(858, 637, 374, 64), Rect2(48, 637, 122, 64), Rect2(188, 637, 145, 64),
+	Rect2(808, 359, 398, 52), Rect2(808, 418, 398, 52)]
+var trial: RefCounted
+var warning := ""
 
 var log_open := false
 var best_text := ""
@@ -28,6 +31,9 @@ func system_face(names: PackedStringArray, weight: int) -> Font:
 	return face if not face.get_rids().is_empty() else ThemeDB.fallback_font
 
 func prepare(race: Node3D, show_log: bool) -> void:
+	driver = race.driver
+	trial = race.trial
+	warning = ""
 	log_open = show_log
 	selected = 0
 	if log_open:
@@ -56,14 +62,17 @@ func face(base: Font, spacing: int, skew := 0.0) -> FontVariation:
 	return font
 
 func place_button(button: Button, index: int) -> void:
-	var box: Rect2 = LOG_RECTS[index] if log_open else TITLE_RECTS[index]
-	var secondary := log_open and index != 0
+	var box: Rect2 = LOG_RECTS[index] if log_open else title_rect(index)
+	var secondary := log_open and index in [1, 2]
 	button.position = box.position
 	button.size = box.size
 	if not log_open:
 		button.text = button.text.to_upper()
 	var blank := StyleBoxEmpty.new()
 	blank.content_margin_left = 0 if secondary else 30
+	if log_open and index >= 3:
+		blank.content_margin_left = 0
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for state in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
 		button.add_theme_stylebox_override(state, blank)
 	for suffix in ["", "_hover", "_focus", "_pressed", "_hover_pressed"]:
@@ -108,6 +117,9 @@ func _draw() -> void:
 	else:
 		draw_title()
 
+func title_rect(index: int) -> Rect2:
+	return Rect2(53, 333 + index*49, 365, 47)
+
 func draw_title() -> void:
 	fade(Rect2(0, 0, 720, 720), Color("001829"), Color("00182900"))
 	fade(Rect2(0, 0, 568, 720), Color("001c33f0"), Color("001c3300"))
@@ -116,15 +128,18 @@ func draw_title() -> void:
 	text_at(218, 90, "HMT RACING", 18, PAPER, heavy, 0.16, 3)
 	text_at(51, 233, "HMT", 109, PAPER, heavy, 0.2, -7)
 	text_at(52, 311, "KARTING", 85, ORANGE, heavy, 0.2, -5)
-	var box: Rect2 = TITLE_RECTS[selected]
+	var box := title_rect(selected)
 	var cut := Vector2(15, 0)
 	draw_colored_polygon([box.position + cut, Vector2(box.end.x, box.position.y), box.end - cut, Vector2(box.position.x, box.end.y)], ORANGE)
-	arrow(Vector2(359, box.get_center().y))
+	arrow(Vector2(378, box.get_center().y))
 	draw_rect(Rect2(58, 630, 1164, 1), Color("ffffff66"))
 	text_at(58, 682, "LARKHALL", 21, PAPER, heavy, 0.12, 1)
-	text_at(233, 682, "TRACK A    /    %.2f KM" % (LarkhallTrack.LAP_METRES / 1000), 16, PAPER, bold, 0, 2)
-	text_at(1014, 682, "BAMBINO", 18, PAPER, bold, 0, 2)
-	text_at(1145, 683, "#42", 29, ORANGE, heavy, 0.15, -1)
+	var layout: String = "TRACK A    /    FOLLOW THE BLUE KART" if selected == 1 else "%s    /    %.2f KM" % [trial.layout_name().to_upper(), LarkhallTrack.LAP_METRES / 1000]
+	if selected == 2:
+		layout = "TRACK A    /    EIGHT KARTS"
+	text_at(233, 682, layout, 16, PAPER, bold, 0, 2)
+	draw_string(bold, Vector2(748, 682), "BAMBINO" if selected in [1, 2] else trial.class_label().to_upper(), HORIZONTAL_ALIGNMENT_RIGHT, 367, 18, PAPER)
+	text_at(1145, 683, "#%d" % driver.number, 29, ORANGE, heavy, 0.15, -1)
 
 func draw_log() -> void:
 	# Leave a window onto the live track between the header and footer.
@@ -136,24 +151,35 @@ func draw_log() -> void:
 	draw_texture_rect(CREST, Rect2(48, 16, 121, 56), false)
 	text_at(186, 56, "HMT", 23, NAVY, heavy, 0.16, 2)
 	text_at(258, 56, "KARTING", 23, ORANGE, heavy, 0.16, 2)
-	text_at(1018, 55, "BAMBINO    /    #42", 18, NAVY, bold, 0, 2)
+	draw_string(bold, Vector2(490, 55), "%s    /    %s    /    #%d" % [driver.driver_name.to_upper(), trial.class_label().to_upper(), driver.number], HORIZONTAL_ALIGNMENT_RIGHT, 742, 18, NAVY)
 	fade(Rect2(48, 378, 703, 216), Color("06283d00"), Color("041d30f8"), true)
-	text_at(83, 480, "SCOTLAND", 16, PAPER, bold, 0, 3)
+	text_at(83, 480, "SCOTLAND    /    %.2f KM" % (LarkhallTrack.LAP_METRES / 1000), 16, PAPER, bold, 0, 3)
 	text_at(79, 549, "Larkhall", 65, PAPER, heavy, 0, -4)
 	draw_polyline(outline, CREAM, 4, true)
-	draw_circle(outline[0], 6, ORANGE, true, -1, true)
+	var tangent := (outline[5] - outline[-6]).normalized()
+	if trial.layout_id == "larkhall_reverse":
+		tangent = -tangent
+	var start := outline[0]
+	var base := start - tangent * 7
+	var across := tangent.orthogonal() * 8
+	draw_colored_polygon([start + tangent * 12, base + across, base - across], ORANGE)
 	draw_rect(Rect2(782, 110, 450, 484), NAVY)
 	text_at(819, 173, "TRACK LOG", 17, ORANGE, heavy, 0.15, 3)
 	text_at(819, 250, "Personal best", 23, PALE, bold)
 	text_at(814, 329, best_text, 76 if best_text.length() == 8 else 59, CREAM, bold, 0, -3)
-	draw_rect(Rect2(820, 365, 374, 1), Color("486174"))
-	detail(410, "Circuit", "Track A")
-	detail(464, "Length", "%.2f km" % (LarkhallTrack.LAP_METRES / 1000))
-	detail(518, "Ghost", ghost_text)
+	for i in [3, 4]:
+		draw_rect(LOG_RECTS[i], ORANGE if selected == i else Color("143e56"))
+	detail(512, "Ghost", ghost_text)
+	var note := "↑ ↓  Select     ← →  Change"
+	if trial.class_id == "honda_cadet":
+		note = "Preview tune  /  Bambino model"
+	if not warning.is_empty():
+		note = warning
+	text_at(820, 561, note, 17, PALE, bold)
 	draw_rect(Rect2(48, 617, 1184, 2), NAVY)
 	draw_rect(LOG_RECTS[0], ORANGE if selected == 0 else NAVY)
 	arrow(Vector2(1201, 669))
-	if selected != 0:
+	if selected in [1, 2]:
 		var box: Rect2 = LOG_RECTS[selected]
 		draw_rect(Rect2(box.position.x, 696, box.size.x - 28, 5), ORANGE)
 

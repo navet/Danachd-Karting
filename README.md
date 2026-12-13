@@ -1,68 +1,124 @@
 # HMT Karting
 
-A kart-racing time trial built in Godot 4.8. Drive the orange **#42 Bambino** around hand-built Larkhall Track A, beat your personal best, and tune the kart's handling to your liking.
+Race the orange **#42 Bambino** against seven rivals at Larkhall, study an AI driver's braking points or chase your best lap. HMT Karting is a single-player 3D kart racer built with Godot 4.8 and GDScript.
 
-![Timing gantry over the start straight](art/previews/start-line-crossing.png)
+![All eight Bambinos entering the first corner at Larkhall, with #42 alongside the pack](art/previews/race-corner.png)
 
-## Run it
+## Get on track
 
-- **Latest changes** — open `project.godot` in Godot 4.8 (Forward+ renderer) and press **F5**.
-- **Last Windows build** — open [`build/windows/HMT Karting.exe`](<build/windows/HMT Karting.exe>) if available. This build is refreshed on request.
+**Windows 64-bit** · [Download HMT Karting v0.2 Alpha](https://github.com/navet/Danachd-Karting/releases/download/v0.2/HMT.Karting.exe) · [Release notes](https://github.com/navet/Danachd-Karting/releases/tag/v0.2)
 
-Choose **Time Trial** to open the Larkhall Track log, then **Start Time Trial** to drive the #42. Use the arrow keys and Enter or the Xbox D-pad and A. Esc or B goes back. Use left and right to change a setting.
+Run the downloaded executable directly. The game data is included. To play from source, open [project.godot](project.godot) in **Godot 4.8** with the Forward+ renderer and press **F5**.
 
-![HMT Karting title screen at Larkhall](art/previews/title.png)
+For a first race, choose **Single Race → Start race**. Hold **W**, **↑** or **RT** while the red lights fill. The kart launches on green.
+
+| From the [main menu](art/previews/title.png) | What to try |
+| --- | --- |
+| [Single Race](#single-race) | Start fifth in an eight-kart race. The default is five laps on Club difficulty. |
+| [AI Practice](#ai-practice) | Follow the blue Bambino or switch to its camera to see the driver's inputs. |
+| [Time Trial](#time-trial) | Choose a layout and class, set a personal best and chase the saved ghost. |
+| [Driver garage](#driver-garage) | Change your name, number and helmet colours. |
 
 ## Controls
 
 | Action | Keyboard | Xbox |
 | --- | --- | --- |
+| Navigate / change a value | ↑ ↓ / ← → | D-pad |
+| Select / back | Enter / Esc | A / B |
 | Accelerate | W or ↑ | RT |
 | Brake | S or ↓ | LT |
 | Steer | A / D or ← / → | Left stick |
-| Show or hide ghost | G | X |
-| Reset to grid | R | Y |
-| Pause / resume | Esc | Menu |
-| Kart handling | F3 | Menu → Kart handling |
+| Watch AI in practice or toggle the Time Trial ghost | G | X |
+| Recover in a race (+2 s) or reset in other modes | R | Y |
+| [Pause](art/previews/pause.png) / resume | Esc | Menu |
+| Open kart handling | F3 | Menu → Kart handling |
 
-## Time trial
+## Single Race
 
-The [Track log](art/previews/track-log.png) shows the circuit, your personal best and ghost status. **Ready** means the ghost matches your best. If the recorded ghost is slower, the log shows its time. **Set a lap** means you need to complete a valid lap to record a ghost.
+On [Larkhall Track A](art/previews/paddock.png), seven AI drivers compete for space, defend corners and attempt passes. Everyone drives a Bambino. Choose **3, 5 or 8 laps** and **Rookie, Club or Expert** with left and right on the setup screen.
 
-Cross the chequered line in the racing direction to start a flying lap. The clock tracks the **current lap**, **last lap** and **personal best**. Checkpoints must be crossed in order — reversing, skipping a gate or cutting invalidates the lap, so cross the line forwards again to start a fresh attempt. A quicker valid lap is saved automatically per layout (`user://larkhall_track_a_pb.cfg`), and resetting to the grid keeps your completed times.
+| Race setup | Starting grid |
+| --- | --- |
+| ![Five laps at Club difficulty with the orange #42](art/previews/race-setup.png) | ![Eight karts waiting for green with the player in P5](art/previews/race-grid.png) |
 
-A translucent aqua kart replays your fastest recorded valid lap. It starts with your lap clock and has no collision. Press **G** or **Xbox X** to hide or show it. The Ghost row gives its lap time. If your existing PB predates replays, your next valid lap supplies the first ghost and your historical PB stays on the board.
+- **Start** from P5. The race clock starts on green. Your first crossing of the stripe starts the lap clock. The standings and map show [the field in motion](art/previews/race-pack.png).
+- **Recover** with R or Y after contact. You return to your last checkpoint with brief protection from other karts and a two-second penalty. Missing a checkpoint or leaving the timing corridor also triggers recovery. **Pause → Restart** gives you a fresh grid.
+- **Finish** by completing the selected laps. Totals include penalties. The finish stays open for four seconds after you cross, or longer if your penalty could change your place. Results appear sooner if everyone finishes. Karts still racing are ranked by distance.
 
-![The orange Bambino chasing its saved ghost at Larkhall](art/previews/pb-ghost.png)
+| Across the line | Race results |
+| --- | --- |
+| ![The orange kart crossing the line in third place](art/previews/race-finish.png) | ![Results showing each driver's best lap, penalty and total time or current lap](art/previews/race-results.png) |
 
-## Settings
+## AI Practice
 
-Choose Settings on the title screen, Track log or pause screen. MPH is the default. Switch to KM/H, adjust driving zoom from 75% to 150%, or change graphics quality, shadows, resolution, fullscreen and VSync. Changes save automatically to `user://settings.cfg`. Fullscreen uses the desktop display mode and scales 3D rendering to the selected resolution. Use a standalone game window for display changes.
+Accelerate from the [practice grid](art/previews/ai-grid.png) to release the blue kart. Both karts use the same driving physics. You can pass through each other while practising. Tyre walls, kerbs and grass still affect the kart.
 
-## Handling tuning
+Press **G** or **Xbox X** to watch the AI. Your kart brakes to a stop while the camera follows the blue kart. Look for the pedal bar turning red under braking and the white marker showing steering input. Press again to take over your kart, or use **R / Y** to line up both karts again.
 
-Press **F3** or choose **Kart handling** from the pause menu. Changes apply live and save to a player profile.
+| Following the blue kart | Watching the AI brake |
+| --- | --- |
+| ![The player following the blue kart past the timing bridge](art/previews/ai-follow.png) | ![The AI camera showing pedal and steering inputs at a bend](art/previews/ai-braking.png) |
 
-- Lift-off braking, brake strength and steering response
-- Cornering grip and lateral grip recovery
-- **Oversteer** — how readily the rear steps out (and spins) on a too-sharp turn at speed
+## Time Trial
 
-## Screenshots
+Choose **Time Trial → Start Time Trial** to drive. To change the combination, move down to **Layout** or **Class** and press left or right. Each combination has its own personal best and ghost. Single Race and AI Practice keep these records intact.
 
-<table>
-  <tr>
-    <td><img src="art/previews/grid.png" alt="Start grid" width="440"></td>
-    <td><img src="art/previews/hairpin.png" alt="Banked hairpin" width="440"></td>
-  </tr>
-  <tr>
-    <td><img src="art/previews/paddock.png" alt="Paddock and pit lane" width="440"></td>
-    <td><img src="art/previews/kart.png" alt="The #42 Bambino" width="440"></td>
-  </tr>
-  <tr>
-    <td><img src="art/previews/engine.png" alt="Exposed engine" width="440"></td>
-  </tr>
-</table>
+| Track log | Alternate layout and class |
+| --- | --- |
+| ![Track A with the Bambino selected and an empty personal best](art/previews/track-log.png) | ![Reverse layout with the Honda Cadet preview selected](art/previews/trial-options.png) |
+
+**Track A** follows the 1.14 km Larkhall route. **Reverse** runs the same circuit in the opposite direction. The Bambino tops out at 56 km/h (about 35 mph). The **Honda Cadet preview** uses the Bambino model with quicker acceleration and a provisional 72 km/h limit. A dedicated model and measured tune are planned for milestone 10.
+
+Cross the [chequered line](art/previews/start-line-crossing.png) in the racing direction to start a flying lap. Follow the course through the checkpoints in order. If you reverse through a gate or cut the course, cross the line forwards again to start a new attempt. The [timing panel](art/previews/time-trial.png) shows your current lap, last lap and personal best.
+
+The aqua ghost replays your fastest recorded valid lap without collisions. Toggle it with **G / Xbox X**. The Track log shows **Ready** when the replay matches your best. If your personal best predates replays, the next valid lap supplies a ghost and your faster historical time stays on the board.
+
+![The #42 chasing its recorded 1:18.184 lap beyond the timing bridge](art/previews/pb-ghost.png)
+
+## Driver garage
+
+Set your race number from **1 to 99** and choose the helmet shell and stripe colours. Use **View rear** to check the number on the helmet. **Save profile** applies the changes across modes. **Cancel** discards the preview. Changing your identity keeps your lap records.
+
+Select **Name** and type up to 16 characters, then press Enter. On Xbox, use D-pad up/down to cycle letters, left/right to move, X to delete and A to finish.
+
+| Front view | Rear view |
+| --- | --- |
+| ![Previewing number 43 and a sky-blue helmet](art/previews/garage.png) | ![The new number on the back of the helmet](art/previews/garage-rear.png) |
+
+## Settings and handling
+
+Open [Settings](art/previews/settings.png) from the title, Track log or pause menu. Switch between **MPH** and **KM/H**, adjust camera zoom from 75% to 150%, or change graphics quality, shadows, resolution, fullscreen and VSync. MPH is the default. Use a standalone game window to test display changes. Fullscreen uses the desktop display mode and scales 3D rendering to the chosen resolution.
+
+| Controller calibration | Kart handling |
+| --- | --- |
+| ![Stick and trigger settings with live input bars](art/previews/controller.png) | ![Paused handling panel with six adjustable sliders](art/previews/handling.png) |
+
+**Settings → Controller** shows the live steering, throttle and brake signals. Adjust stick sensitivity and the stick and trigger deadzones. Their defaults are 100%, 15% and 4% respectively.
+
+**F3** or **Menu → Kart handling** pauses driving. Tune lift-off braking and brake strength separately. Adjust steering response, lateral grip recovery, cornering grip and oversteer, then choose **Save & drive**. Try the same braking point at the [banked hairpin](art/previews/hairpin.png) to compare changes.
 
 ## Development
 
-Project structure, the Blender art pipeline and validation commands are in [AGENTS.md](AGENTS.md). The current status and driver-test checklist are in [ROADMAP.md](ROADMAP.md).
+| The #42 Bambino | Engine and chassis |
+| --- | --- |
+| ![Front view of the orange Bambino and driver](art/previews/kart.png) | ![Rear view of the exposed engine, axle and chassis](art/previews/engine.png) |
+
+See the [roadmap and playtest checklist](ROADMAP.md) for milestones 6B and 6C. The next planned step is a saved race weekend with qualifying, heats and a final. [AGENTS.md](AGENTS.md) covers the project structure, Blender asset pipeline and Godot CLI tests.
+
+Game settings, driver details and handling overrides are stored in `user://settings.cfg`, `user://settings_driver.cfg` and `user://handling.cfg`. The original Track A Bambino record and replay share `user://larkhall_track_a_pb.cfg`. Other layout and class combinations use separate files.
+
+<details>
+<summary>Refresh the screenshots with Godot 4.8</summary>
+
+Run this in PowerShell from the project root after importing the project. Use a graphical Godot executable so the viewport renders. The scripts use isolated profiles and drive full laps for the race results and ghost.
+
+```powershell
+$godot = 'D:\Dev\Godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe'
+$out = (Resolve-Path 'art/previews').Path
+foreach ($script in 'capture', 'capture_menus', 'capture_practice', 'capture_race', 'capture_trial') {
+    & $godot --path . --fixed-fps 60 --script "res://art/source/$script.gd" -- $out
+    if ($LASTEXITCODE -ne 0) { throw "Screenshot capture failed in $script" }
+}
+```
+
+</details>

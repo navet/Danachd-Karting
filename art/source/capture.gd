@@ -5,6 +5,7 @@ func _initialize() -> void:
 
 func capture() -> void:
 	var race = load("res://race/first_drive.tscn").instantiate()
+	race.settings_path = ""
 	race.get_node("LapTiming").record_path = "user://art_capture_%d.cfg" % OS.get_process_id()
 	race.get_node("Overlay/HandlingPanel").profile_path = ""
 	root.add_child(race)
@@ -24,13 +25,17 @@ func capture() -> void:
 		var direction: Vector3 = race.track.world_point(race.track.line[i+1])-p
 		race.kart.place_at(Transform3D(Basis.looking_at(direction),p))
 		race.follow_camera.snap()
-		race.get_node("Overlay").visible = shot in ["grid","hairpin"]
-		if shot in ["grid","hairpin"]:
+		race.get_node("Overlay").visible = shot == "grid"
+		if shot == "grid":
 			race.follow_camera.current = true
 		else:
 			camera.current = true
 			var focus: Vector3
-			if shot.begins_with("driver-"):
+			if shot == "hairpin":
+				focus = p - Vector3.RIGHT*6
+				camera.size = 24
+				camera.global_position = focus + Vector3(17, 32, 14)
+			elif shot.begins_with("driver-"):
 				focus = p + Vector3.UP*0.63
 				camera.size = 1.24
 				var view := Vector3(0, 1.0, -5.0)

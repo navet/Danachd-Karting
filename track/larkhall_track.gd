@@ -31,6 +31,7 @@ const PLAN := [
 const LAYOUT_ID := "larkhall_track_a"
 const LAP_METRES := 1140.0
 const HALF_WIDTH := 4.0
+const BRIDGE_PLAN := Vector2(652, 555)
 var line := PackedVector2Array()
 var lap_length := 0.0
 var spawn_pose: Transform3D
@@ -51,14 +52,24 @@ func _ready() -> void:
 		line.append((curve.sample_baked(raw_length * i / count, true) - PLAN[0]) * (LAP_METRES / raw_length))
 	for i in line.size():
 		lap_length += line[i].distance_to(line[(i + 1) % line.size()])
-	var start_index := line.size() - 4
-	var start := world_point(line[start_index])
-	spawn_pose = Transform3D(Basis.looking_at(world_point(line[start_index + 1]) - start, Vector3.UP), start)
 	add_child(features)
 	features.build(line, PLAN[0], LAP_METRES / raw_length, HALF_WIDTH)
 	build_surface()
 	build_start_line()
 	build_markers()
+	select_direction(false)
+
+func select_direction(reverse: bool) -> void:
+	# Leave the physical kerbs, tyre barriers and banking in their original
+	# positions. Gate zero stays on the stripe in either direction.
+	line = features.centre
+	if reverse:
+		line = PackedVector2Array([features.centre[0]])
+		for i in range(features.centre.size()-1, 0, -1):
+			line.append(features.centre[i])
+	var start_index := line.size() - 4
+	var start := world_point(line[start_index])
+	spawn_pose = Transform3D(Basis.looking_at(world_point(line[start_index + 1]) - start, Vector3.UP), start)
 
 static func world_point(p: Vector2, y := 0.0) -> Vector3:
 	return Vector3(p.x, y, p.y)
@@ -175,7 +186,7 @@ static func material(colour: Color) -> StandardMaterial3D:
 # Staggered marks leading to the timing line.
 func build_markers() -> void:
 	var chalk := material(Color("#d8d1af"))
-	for i in range(2, 22, 3):
+	for i in range(2, 10):
 		var index := line.size() - i
 		var p := line[index]
 		var direction := (line[index + 1] - p).normalized()
@@ -183,11 +194,20 @@ func build_markers() -> void:
 		var offset := 1.5 if i % 2 == 0 else -1.5
 		var front := MeshInstance3D.new()
 		var stripe := BoxMesh.new()
-		stripe.size = Vector3(1.45, 0.02, 0.09)
+		stripe.size = Vector3(1.70, 0.02, 0.12)
 		front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		front.mesh = stripe
 		front.material_override = chalk
-		front.position = world_point(p + normal * offset, 0.012)
+		front.position = world_point(p + normal * offset + direction * 1.18, 0.018)
 		front.rotation.y = atan2(-direction.x, -direction.y)
 		add_child(front)
+		for side in [-1, 1]:
+			var edge := MeshInstance3D.new()
+			var leg := BoxMesh.new()
+			leg.size = Vector3(0.10, 0.02, 0.7)
+			edge.mesh = leg
+			edge.material_override = chalk
+			edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			edge.position = Vector3(side * 0.8, 0, 0.4)
+			front.add_child(edge)
 

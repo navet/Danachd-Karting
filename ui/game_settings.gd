@@ -10,7 +10,13 @@ const OPTIONS := {
 	"shadows": ["Shadows", ["Off", "Low", "High"], 2],
 	"zoom": ["Camera zoom", ["75%", "80%", "85%", "90%", "95%", "100%", "105%", "110%", "115%", "120%", "125%", "130%", "135%", "140%", "145%", "150%"], 5],
 	"vsync": ["VSync", ["Off", "On"], 1],
+	"sensitivity": ["Stick sensitivity", ["50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%"], 5],
+	"stick_zone": ["Stick deadzone", ["0%", "5%", "10%", "15%", "20%", "25%", "30%"], 3],
+	"trigger_zone": ["Trigger deadzone", ["0%", "2%", "4%", "6%", "8%", "10%", "12%", "14%", "16%", "18%", "20%"], 2],
 }
+const CONTROLLER := ["sensitivity", "stick_zone", "trigger_zone"]
+var layout_id := "larkhall_track_a"
+var class_id := "bambino"
 var values := {}
 var path: String
 var save_failed := false
@@ -24,14 +30,26 @@ func _init(profile: String) -> void:
 		var default_index: int = OPTIONS[key][2]
 		var index: Variant = config.get_value("game", key, default_index)
 		values[key] = index if index is int and index >= 0 and index < OPTIONS[key][1].size() else default_index
+	var trial := preload("res://race/trial_selection.gd")
+	var layout: Variant = config.get_value("trial", "layout", layout_id)
+	var kart_class: Variant = config.get_value("trial", "class", class_id)
+	if layout is String and trial.LAYOUTS.has(layout):
+		layout_id = layout
+	if kart_class is String and trial.CLASSES.has(kart_class):
+		class_id = kart_class
 
 func change(key: String, direction: int) -> void:
 	var count: int = OPTIONS[key][1].size()
 	var next: int = values[key] + direction
-	values[key] = clampi(next, 0, count-1) if key == "zoom" else posmod(next, count)
+	values[key] = clampi(next, 0, count-1) if key == "zoom" or key in CONTROLLER else posmod(next, count)
+	save()
+
+func save() -> void:
 	if path.is_empty():
 		return
 	var config := ConfigFile.new()
+	config.set_value("trial", "layout", layout_id)
+	config.set_value("trial", "class", class_id)
 	for option: String in values:
 		config.set_value("game", option, values[option])
 	var temp := "%s.%d.tmp" % [path, OS.get_process_id()]
@@ -45,6 +63,11 @@ func change(key: String, direction: int) -> void:
 		push_warning("Settings could not be saved: %s" % error_string(result))
 
 func apply_to_race(race: Node) -> void:
+	race.kart.stick_sensitivity = (50 + 10 * values.sensitivity) / 100.0
+	for action in ["steer_left", "steer_right"]:
+		InputMap.action_set_deadzone(action, values.stick_zone * 0.05)
+	for action in ["throttle", "brake"]:
+		InputMap.action_set_deadzone(action, values.trigger_zone * 0.02)
 	race.hud.use_mph = values.units == 0
 	race.follow_camera.set_zoom_percent(75 + values.zoom * 5)
 	var environment: Environment = race.get_node("World").environment

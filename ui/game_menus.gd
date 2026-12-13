@@ -1,6 +1,10 @@
 extends Control
 
-enum Page { DRIVE, TITLE, TRACK_LOG, PAUSE, SETTINGS, HANDLING }
+enum Page { DRIVE, TITLE, TRACK_LOG, PAUSE, SETTINGS, HANDLING, GARAGE, CONTROLLER, RACE_SETUP, RESULTS }
+const Sprint = preload("res://race/sprint.gd")
+var length_index := 1
+var level := 1
+var editor := preload("res://ui/driver_editor.gd").new()
 const INK := Color("#10282b")
 const PANEL := Color("#1b3738")
 const PAPER := Color("#fff5da")
@@ -42,6 +46,7 @@ func bind(session: Node3D, profile: String, title: bool) -> void:
 	column.add_theme_constant_override("separation", 7)
 	resized.connect(layout)
 	settings = GameSettings.new(profile)
+	race.trial.select(race, settings.layout_id, settings.class_id)
 	settings.apply_to_race(race)
 	if not profile.is_empty():
 		settings.apply_display(get_window())
@@ -51,6 +56,8 @@ func bind(session: Node3D, profile: String, title: bool) -> void:
 		hide()
 
 func _process(dt: float) -> void:
+	if page == Page.CONTROLLER:
+		queue_redraw()
 	if showroom.current and page != Page.TRACK_LOG:
 		time += dt
 		frame_kart()
@@ -59,6 +66,13 @@ func frame_kart() -> void:
 	var kart: PlayerKart = race.kart
 	var focus := kart.position + Vector3.UP * 0.41
 	var angle := 0.77 + sin(time * 0.22) * 0.16
+	if page == Page.GARAGE:
+		focus += Vector3.UP * 0.19
+		var view := Vector3(sin(angle), 0.52, -cos(angle))
+		if editor.rear_view:
+			view = Vector3(sin(angle-0.48), 0.46, 1)
+		frame_showroom(focus, kart.basis * view, 1.85, Vector2(902, 339))
+		return
 	var offset := Vector3(sin(angle), 0.375 + sin(time * 0.16)*0.055, -cos(angle))
 	frame_showroom(focus, kart.basis * offset, 2.28, Vector2(876, 340))
 
@@ -70,12 +84,14 @@ func frame_showroom(focus: Vector3, offset: Vector3, height: float, at: Vector2)
 	showroom.global_position += (showroom.basis.x * shift.x - showroom.basis.y * shift.y) * height / 720
 
 func open_title() -> void:
+	race.end_sprint()
+	race.end_practice()
 	race.restart()
 	# Stage the kart by the first striped kerb while the simulation is paused.
 	var track: LarkhallTrack = race.track
 	var index: int = track.features.nearest_sample(Vector2(805, 600))
 	var position_2d: Vector2 = track.features.edge(index, -2.16)
-	var direction := track.world_point(track.line[index+1] - track.line[index-1])
+	var direction := track.world_point(track.features.centre[index+1] - track.features.centre[index-1])
 	race.kart.place_at(Transform3D(Basis.looking_at(direction), track.world_point(position_2d)))
 	race.kart.model.set_steer(0.20)
 	race.get_node("Ghost").hide()
@@ -84,6 +100,34 @@ func open_title() -> void:
 	showroom.current = true
 	time = 0.0
 	show_page(Page.TITLE)
+
+func start_practice() -> void:
+	race.begin_practice()
+	start_trial()
+
+func start_race() -> void:
+	race.begin_sprint(Sprint.LENGTHS[length_index], level)
+	start_trial()
+
+func show_results() -> void:
+	show_page(Page.RESULTS)
+
+func race_setup() -> void:
+	if race.sprint:
+		open_title()
+	show_page(Page.RACE_SETUP)
+
+func leave_setup() -> void:
+	show_page(Page.TITLE)
+	rows[2].grab_focus()
+
+func change_race(key: String, step: int) -> void:
+	if key == "laps":
+		length_index = posmod(length_index+step, Sprint.LENGTHS.size())
+	else:
+		level = posmod(level+step, Sprint.DIFFICULTIES.size())
+	rows[1].text = "Race length          ‹   %d laps   ›" % Sprint.LENGTHS[length_index]
+	rows[2].text = "Difficulty                ‹   %s   ›" % Sprint.DIFFICULTIES[level]
 
 func start_trial() -> void:
 	race.restart()
@@ -104,7 +148,7 @@ func open_settings() -> void:
 
 func leave_settings() -> void:
 	show_page(settings_parent)
-	var settings_row := { Page.TITLE: 1, Page.TRACK_LOG: 2, Page.PAUSE: 3 }
+	var settings_row := { Page.TITLE: 3, Page.TRACK_LOG: 2, Page.PAUSE: 3 }
 	rows[settings_row[settings_parent]].grab_focus()
 
 func open_handling() -> void:
@@ -131,8 +175,33 @@ func show_page(next: Page) -> void:
 		Page.TITLE:
 			frame_kart()
 			add_button("Time Trial", show_page.bind(Page.TRACK_LOG))
+			add_button("AI Practice", start_practice)
+			add_button("Single Race", race_setup)
 			add_button("Settings", open_settings)
+			add_button("Driver garage", show_page.bind(Page.GARAGE))
 			add_button("Quit Game", get_tree().quit)
+		Page.RACE_SETUP:
+			add_button("Start race", start_race)
+			for key: String in ["laps", "level"]:
+				var button := add_button("", change_race.bind(key, 1))
+				button.gui_input.connect(field_input.bind(button, key))
+			add_button("Back", leave_setup)
+			change_race("laps", 0)
+		Page.RESULTS:
+			add_button("Race again", start_trial)
+			add_button("Race setup", race_setup)
+			add_button("Main menu", open_title)
+		Page.GARAGE:
+			editor.open(race.driver)
+			frame_kart()
+			add_button("Driver name", edit_name)
+			for key: String in ["number", "shell", "stripe"]:
+				var button := add_button("", edit_field.bind(key, 1))
+				button.gui_input.connect(field_input.bind(button, key))
+			add_button("Save profile", leave_garage.bind(true))
+			add_button("Cancel", leave_garage.bind(false))
+			add_button("View rear", toggle_view)
+			refresh_driver()
 		Page.TRACK_LOG:
 			var track: LarkhallTrack = race.track
 			var corner := track.world_point(track.features.from_plan(Vector2(480, 566)))
@@ -140,6 +209,10 @@ func show_page(next: Page) -> void:
 			add_button("Start Time Trial", start_trial)
 			add_button("Back", show_page.bind(Page.TITLE))
 			add_button("Settings", open_settings)
+			for key: String in ["layout", "class"]:
+				var button := add_button("", change_trial.bind(key, 1))
+				button.gui_input.connect(field_input.bind(button, key))
+			refresh_trial()
 		Page.PAUSE:
 			add_button("Resume", resume)
 			add_button("Restart", start_trial)
@@ -148,14 +221,26 @@ func show_page(next: Page) -> void:
 			add_button("Return to main menu", open_title)
 		Page.SETTINGS:
 			for key: String in GameSettings.OPTIONS:
-				add_setting(key)
+				if key not in GameSettings.CONTROLLER:
+					add_setting(key)
+			add_button("Controller    ›", show_page.bind(Page.CONTROLLER))
 			add_button("Back", leave_settings)
+		Page.CONTROLLER:
+			for key: String in GameSettings.CONTROLLER:
+				add_setting(key)
+			add_button("Restore defaults", reset_controls)
+			add_button("Back", leave_controller)
 	for i in rows.size():
 		rows[i].focus_neighbor_top = rows[i].get_path_to(rows[posmod(i-1, rows.size())])
 		rows[i].focus_neighbor_bottom = rows[i].get_path_to(rows[(i+1)%rows.size()])
 		if page == Page.TRACK_LOG:
-			rows[i].focus_neighbor_left = rows[i].focus_neighbor_top
-			rows[i].focus_neighbor_right = rows[i].focus_neighbor_bottom
+			if i < 3:
+				rows[i].focus_neighbor_left = rows[i].get_path_to(rows[posmod(i-1, 3)])
+				rows[i].focus_neighbor_right = rows[i].get_path_to(rows[(i+1)%3])
+				rows[i].focus_neighbor_top = rows[i].get_path_to(rows[4])
+				rows[i].focus_neighbor_bottom = rows[i].get_path_to(rows[3])
+			elif i == 3:
+				rows[i].focus_neighbor_top = rows[i].get_path_to(rows[0])
 	rows[0].grab_focus()
 	layout()
 
@@ -163,9 +248,107 @@ func layout() -> void:
 	queue_redraw()
 	if race_day.visible:
 		return
-	menu_width = 510.0 if page == Page.SETTINGS else 430.0
-	column.position = Vector2(54, size.y*0.5 - (196 if page == Page.SETTINGS else 92))
+	menu_width = 510.0 if page in [Page.SETTINGS, Page.CONTROLLER] else 430.0
+	column.position = Vector2(54, 164 if page in [Page.SETTINGS, Page.CONTROLLER] else 268)
+	if page == Page.RESULTS:
+		menu_width = 414
+		column.position = Vector2(925, 370)
+	elif page == Page.RACE_SETUP:
+		menu_width = 530
+		column.position.y = 239
+	elif page == Page.GARAGE:
+		menu_width = 530
+		column.position.y = 182
 	column.size = Vector2(menu_width-110, 0)
+
+func refresh_trial() -> void:
+	rows[3].text = "‹    Layout     /     %s    ›" % race.trial.layout_name()
+	rows[4].text = "‹    Class     /     %s    ›" % race.trial.class_label()
+
+func change_trial(key: String, step: int) -> void:
+	var trial = race.trial
+	var layout: String = trial.layout_id
+	var kart_class: String = trial.class_id
+	if key == "layout":
+		var choices: Array = trial.LAYOUTS.keys()
+		layout = choices[posmod(choices.find(layout)+step, choices.size())]
+	else:
+		var choices: Array = trial.CLASSES.keys()
+		kart_class = choices[posmod(choices.find(kart_class)+step, choices.size())]
+	if trial.select(race, layout, kart_class):
+		settings.layout_id = layout
+		settings.class_id = kart_class
+		settings.save()
+		var focus := race_day.selected
+		race_day.prepare(race, true)
+		race_day.selected = focus
+		refresh_trial()
+		if settings.save_failed:
+			race_day.warning = "Could not save trial selection"
+	else:
+		race_day.warning = "Unsaved lap. Retry before switching."
+	race_day.queue_redraw()
+
+func reset_controls() -> void:
+	for key: String in GameSettings.CONTROLLER:
+		settings.values[key] = GameSettings.OPTIONS[key][2]
+		update_setting_label(key)
+	settings.apply_to_race(race)
+	settings.save()
+
+func leave_controller() -> void:
+	show_page(Page.SETTINGS)
+	rows[-2].grab_focus()
+
+func edit_name() -> void:
+	editor.begin_name()
+	refresh_driver()
+
+func toggle_view() -> void:
+	editor.rear_view = not editor.rear_view
+	rows[6].text = "View front" if editor.rear_view else "View rear"
+	frame_kart()
+
+func edit_field(key: String, direction: int) -> void:
+	editor.change(key, direction)
+	race.kart.model.apply_driver(editor.draft)
+	refresh_driver()
+
+func field_input(event: InputEvent, button: Button, key: String) -> void:
+	var change := change_trial if page == Page.TRACK_LOG else edit_field
+	if page == Page.RACE_SETUP:
+		change = change_race
+	if event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
+		button.accept_event()
+		change.call(key, -1 if event.is_action_pressed("ui_left", true) else 1)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.position.x < button.size.x * 0.5:
+		button.accept_event()
+		change.call(key, -1)
+
+func refresh_driver() -> void:
+	var profile := editor.draft
+	var name_text := profile.driver_name
+	if editor.editing:
+		name_text = name_text.insert(editor.cursor, "│")
+	rows[0].text = "Name     " + name_text
+	rows[1].text = "Race number      ‹  %d  ›" % profile.number
+	rows[2].text = "Helmet shell       ‹  %s  ›" % profile.shell
+	rows[3].text = "Helmet stripe      ‹  %s  ›" % profile.stripe
+	for row in rows:
+		row.add_theme_font_size_override("font_size", 18)
+	queue_redraw()
+
+func leave_garage(save: bool) -> void:
+	if save:
+		if not editor.draft.save():
+			editor.message = "Could not save profile. Try again."
+			queue_redraw()
+			return
+		race.apply_driver(editor.draft)
+	else:
+		race.kart.model.apply_driver(race.driver)
+	show_page(Page.TITLE)
+	rows[4].grab_focus()
 
 func style(color: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -187,12 +370,14 @@ func add_button(title: String, action: Callable) -> Button:
 		race_day.place_button(button, rows.size())
 		rows.append(button)
 		return button
-	button.custom_minimum_size.y = 49 if page == Page.SETTINGS else 55
+	var compact := page in [Page.SETTINGS, Page.CONTROLLER]
+	button.custom_minimum_size.y = 45 if compact else 55
 	button.add_theme_font_override("font", bold)
-	button.add_theme_font_size_override("font_size", 18 if page == Page.SETTINGS else 21)
+	button.add_theme_font_size_override("font_size", 18 if compact else 21)
 	for state in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
 		var active: bool = state in ["focus", "pressed", "hover_pressed"]
-		button.add_theme_stylebox_override(state, style(ORANGE if active else PANEL))
+		var background := Color("143e56") if page in [Page.GARAGE, Page.RACE_SETUP, Page.RESULTS] else PANEL
+		button.add_theme_stylebox_override(state, style(ORANGE if active else background))
 		if active:
 			button.add_theme_color_override("font_"+state+"_color", INK)
 	button.add_theme_color_override("font_color", PAPER)
@@ -253,6 +438,22 @@ func _input(event: InputEvent) -> void:
 		pad = false
 	if previous_pad != pad:
 		queue_redraw()
+	if page == Page.CONTROLLER and event is InputEventJoypadMotion:
+		# The live meters read Input directly. Moving the stick to test its
+		# response must not also operate the focused setting or navigation.
+		get_viewport().set_input_as_handled()
+		return
+	if page == Page.GARAGE and editor.editing:
+		if event is InputEventMouseButton and event.pressed:
+			editor.draft.driver_name = editor.draft.driver_name.strip_edges()
+			if editor.draft.driver_name.is_empty():
+				editor.draft.driver_name = editor.original
+			editor.editing = false
+		elif event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			editor.name_input(event)
+			get_viewport().set_input_as_handled()
+		refresh_driver()
+		return
 	var tune: bool = event is InputEventKey and event.keycode == KEY_F3 and event.is_pressed() and not event.is_echo()
 	var menu: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_START and event.is_pressed()
 	if page == Page.DRIVE and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
@@ -273,8 +474,16 @@ func _input(event: InputEvent) -> void:
 				resume()
 		Page.SETTINGS:
 			leave_settings()
+		Page.CONTROLLER:
+			leave_controller()
 		Page.TRACK_LOG:
 			show_page(Page.TITLE)
+		Page.RACE_SETUP:
+			leave_setup()
+		Page.RESULTS:
+			open_title()
+		Page.GARAGE:
+			leave_garage(false)
 		Page.HANDLING:
 			tuner.close_panel()
 
@@ -289,6 +498,17 @@ func word(at: Vector2, text: String, pixels: int, color: Color, font: Font = bol
 func _draw() -> void:
 	if race_day.visible:
 		return
+	if page == Page.RESULTS:
+		draw_results()
+		return
+	if page in [Page.GARAGE, Page.RACE_SETUP]:
+		draw_rect(Rect2(0, 0, 530, 720), race_day.NAVY)
+		draw_rect(Rect2(530, 0, 6, 720), race_day.ORANGE)
+		if page == Page.RACE_SETUP:
+			draw_briefing()
+		else:
+			race_day_header()
+		return
 	if not showroom.current:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.08, 0.09, 0.40))
 	var edge := menu_width
@@ -297,13 +517,83 @@ func _draw() -> void:
 	draw_line(Vector2(edge+48,0),Vector2(edge-28,height),ORANGE,5,true)
 	var center := size.y*0.5
 	if page == Page.PAUSE:
-		word(Vector2(54,center-188),"LARKHALL   /   TIME TRIAL",16,ORANGE)
+		var mode: String = "AI PRACTICE" if race.practice else race.trial.layout_name().to_upper()
+		if race.sprint:
+			mode = "SINGLE RACE"
+		word(Vector2(54,center-188),"LARKHALL   /   " + mode,16,ORANGE)
 		word(Vector2(51,center-123),"Paused",54,PAPER,logo)
-	elif page == Page.SETTINGS:
-		word(Vector2(53,center-235),"Settings",48,PAPER,logo)
+	elif page in [Page.SETTINGS, Page.CONTROLLER]:
+		word(Vector2(53,center-235),"Controller" if page == Page.CONTROLLER else "Settings",48,PAPER,logo)
+		if page == Page.CONTROLLER:
+			draw_response(478, "Steering", race.kart.steering_input(), true)
+			draw_response(528, "Throttle", Input.get_action_strength("throttle"))
+			draw_response(578, "Brake", Input.get_action_strength("brake"))
 		if settings.save_failed:
 			word(Vector2(54,center+281),"Could not save settings",16,ORANGE)
 	var hint := "D-pad   Navigate       A   Select" if pad else "↑ ↓   Navigate       Enter   Select"
-	if page == Page.SETTINGS:
+	if page in [Page.SETTINGS, Page.CONTROLLER]:
 		hint = "D-pad   Change       B   Back" if pad else "← →   Change       Esc   Back"
 	word(Vector2(55,height-36), hint, 15, MUTED)
+
+func draw_briefing() -> void:
+	word(Vector2(54, 77), "LARKHALL    /    TRACK A    /    BAMBINO", 17, ORANGE)
+	word(Vector2(49, 148), "Single Race", 53, PAPER, logo)
+	word(Vector2(54, 197), "8 karts     /     You start P5 in #%d" % race.driver.number, 20, race_day.PALE)
+	word(Vector2(54, 540), "START ON GREEN", 16, ORANGE)
+	word(Vector2(54, 574), "Hold the throttle as the lights fill.", 17, PAPER)
+	word(Vector2(54, 605), "Each reset or missed gate adds 2 seconds.", 17, PAPER)
+	var hint := "D-pad   Change      A   Select      B   Back" if pad else "← →   Change       Enter   Select       Esc   Back"
+	word(Vector2(54, 670), hint, 16, race_day.PALE)
+
+func draw_results() -> void:
+	var grid = race.sprint
+	var navy := race_day.NAVY
+	draw_rect(Rect2(0, 0, 1280, 720), race_day.CREAM)
+	draw_rect(Rect2(875, 0, 405, 720), navy)
+	draw_rect(Rect2(875, 0, 6, 720), race_day.ORANGE)
+	word(Vector2(46, 67), "LARKHALL    /    TRACK A    /    BAMBINO", 18, navy)
+	word(Vector2(42, 136), "Race results", 52, navy, logo)
+	for heading in [[64, "POS"], [131, "KART"], [220, "DRIVER"], [428, "BEST LAP"], [573, "PENALTY"], [704, "TOTAL"]]:
+		word(Vector2(heading[0], 190), heading[1], 15, navy)
+	for i in grid.standings.size():
+		var entry = grid.standings[i]
+		var y: int = 205 + 54*i
+		var mine: bool = entry == grid.player
+		var tint := PAPER if mine else navy
+		draw_rect(Rect2(46, y, 780, 51), navy if mine else Color.WHITE)
+		draw_rect(Rect2(46, y, 7, 51), entry.colour)
+		word(Vector2(72, y+33), str(i+1), 19, tint)
+		word(Vector2(131, y+33), "#%d" % entry.number, 18, ORANGE if mine else navy)
+		draw_string(bold, Vector2(220, y+33), entry.driver_name, HORIZONTAL_ALIGNMENT_LEFT, 196, 18, tint)
+		var best: String = race.hud.lap_time(entry.clock.best_ms) if entry.clock.best_ms else "—"
+		word(Vector2(428, y+33), best, 18, tint)
+		word(Vector2(573, y+33), "+%d s" % entry.penalty if entry.penalty else "—", 18, tint)
+		var result: String = race.hud.lap_time(roundi(entry.adjusted()*1000)) if entry.finished else "On lap %d" % (entry.clock.completed+1)
+		word(Vector2(704, y+33), result, 18, tint)
+	word(Vector2(46, 678), "Totals include penalties. Karts still racing are ranked by distance.", 16, navy)
+	draw_texture_rect(race_day.LIGHT_CREST, Rect2(925, 57, 155, 72), false)
+	word(Vector2(925, 202), "%d LAPS    /    %s" % [grid.laps, Sprint.DIFFICULTIES[grid.difficulty].to_upper()], 18, ORANGE)
+	word(Vector2(919, 305), "P%d" % (grid.standings.find(grid.player)+1), 94, PAPER, logo)
+	word(Vector2(925, 670), "A   Select      B   Main menu" if pad else "Enter   Select     Esc   Main menu", 16, race_day.PALE)
+
+func draw_response(y: int, caption: String, value: float, signed_axis := false) -> void:
+	word(Vector2(55, y), caption, 17, PAPER)
+	draw_rect(Rect2(156, y-12, 216, 9), PANEL)
+	var start := 264 if signed_axis else 156
+	var length := value * (108 if signed_axis else 216)
+	draw_rect(Rect2(start + minf(0, length), y-12, absf(length), 9), ORANGE)
+	if signed_axis:
+		draw_rect(Rect2(263, y-16, 2, 17), PAPER)
+	word(Vector2(385, y), "%d%%" % roundi(value*100), 16, MUTED)
+
+func race_day_header() -> void:
+	word(Vector2(54, 76), "HMT RACING   /   #%d" % editor.draft.number, 18, ORANGE)
+	word(Vector2(49, 145), "Driver garage", 48, PAPER, logo)
+	for i in 2:
+		var colour := editor.draft.shell if i == 0 else editor.draft.stripe
+		draw_circle(Vector2(496, 333+62*i), 12, DriverProfile.PALETTE[colour], true, -1, true)
+	var hint := "D-pad   Change      A   Select      B   Back" if pad else "← →   Change       Enter   Select       Esc   Back"
+	if editor.editing:
+		hint = "↑ ↓   Letter    ← →   Move    X   Delete    A   Done" if pad else "Type name     Ctrl+A   Clear     Enter   Done"
+	word(Vector2(54, 636), editor.message, 17, ORANGE)
+	word(Vector2(54, 670), hint, 16, MUTED)

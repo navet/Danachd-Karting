@@ -11,9 +11,25 @@ func capture() -> void:
 	root.add_child(race)
 	var menus = race.get_node("Overlay/Menus")
 	var out := OS.get_cmdline_user_args()[0]
-	for shot in ["title", "track-log"]:
+	for shot in ["title", "garage", "garage-rear", "track-log", "trial-options", "settings", "controller"]:
+		if shot == "garage":
+			menus.show_page(menus.Page.GARAGE)
+			menus.edit_field("shell", 3)
+			menus.edit_field("number", 1)
+		if shot == "garage-rear":
+			menus.rows[6].grab_focus()
+			menus.toggle_view()
 		if shot == "track-log":
-			menus.rows[0].pressed.emit()
+			menus.leave_garage(false)
+			menus.show_page(menus.Page.TRACK_LOG)
+		if shot == "trial-options":
+			menus.rows[4].grab_focus()
+			menus.change_trial("layout", 1)
+			menus.change_trial("class", 1)
+		if shot == "settings":
+			menus.open_settings()
+		if shot == "controller":
+			menus.show_page(menus.Page.CONTROLLER)
 		for tick in 12:
 			await process_frame
 		await RenderingServer.frame_post_draw

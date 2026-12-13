@@ -37,7 +37,7 @@ func bind(live_setup: KartSetup) -> void:
 	column.add_theme_constant_override("separation", 8)
 	add_child(column)
 	var title := Label.new()
-	title.text = "Bambino kart handling"
+	title.text = "Kart handling"
 	title.add_theme_font_size_override("font_size", 24)
 	column.add_child(title)
 	for key: String in CONTROLS:

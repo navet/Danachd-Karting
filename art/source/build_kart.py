@@ -87,7 +87,7 @@ fairing("Nassau panel",[(0.335,0.16,0.28,0.563),(0.40,0.205,0.24,0.55),
         (0.57,0.205,0.225,0.465),(0.77,0.148,0.20,0.365)],orange)
 ribbon("Number shield",[(-0.138,0.417,0.550),(0.138,0.417,0.550),(0.13,0.63,0.443),
         (0.106,0.703,0.407),(-0.106,0.703,0.407),(-0.13,0.63,0.443)],cream)
-label("Number 42","42",(0,0.555,0.486),0.243,ink,(math.atan(0.50),0,math.pi))
+# Godot fits the profile's race number to this shield.
 
 # Exposed air-cooled single, cooling fins, carb bell, spark lead and silencer.
 box("Crankcase",(0.34,-0.43,0.29),(0.24,0.25,0.19),steel,0.037)

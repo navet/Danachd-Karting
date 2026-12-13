@@ -6,6 +6,10 @@ const MODEL = preload("res://kart/kart_model.gd")
 @export var setup: KartSetup = preload("res://kart/club_setup.tres")
 var track: LarkhallTrack
 var steering := 0.0
+var stick_sensitivity := 1.0
+# Optional fixed-step input source. X is signed steering, Y throttle, Z brake.
+var controller: Callable
+var held_on_grid := false
 var yaw_rate := 0.0
 var on_grass := false
 var model: Node3D
@@ -31,10 +35,22 @@ func _ready() -> void:
 	model = MODEL.new()
 	add_child(model)
 
-func _physics_process(dt: float) -> void:
+func steering_input() -> float:
 	var command := Input.get_axis("steer_left", "steer_right")
-	var gas := Input.get_action_strength("throttle")
-	var brake := Input.get_action_strength("brake")
+	# Curve only the intermediate input. Digital and full-stick lock stay at 1.
+	return signf(command) * pow(absf(command), 1.0 / stick_sensitivity)
+
+func _physics_process(dt: float) -> void:
+	if held_on_grid:
+		return
+	var input: Vector3
+	if controller.is_valid():
+		input = controller.call(dt)
+	else:
+		input = Vector3(steering_input(), Input.get_action_strength("throttle"), Input.get_action_strength("brake"))
+	var command := input.x
+	var gas := input.y
+	var brake := input.z
 	read_surface()
 	on_grass = surface_name == "GRASS"
 	drive_step(dt, command, gas, brake, on_grass)

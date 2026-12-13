@@ -18,6 +18,9 @@ func check(condition: bool, description: String) -> void:
 
 func run() -> void:
 	await test_menus()
+	await test_trial_options()
+	await test_ai_practice()
+	await test_sprint()
 	var race = FIRST_DRIVE.instantiate()
 	var panel = race.get_node("Overlay/HandlingPanel")
 	panel.profile_path = "user://test_handling_%d_%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -262,6 +265,55 @@ func test_menus() -> void:
 	check(paused and menus.showroom.current and not race.hud.visible and menus.rows[0].has_focus(), "title opens on Time Trial with the simulation paused")
 	check(race.hud.use_mph and race.hud.display_speed(56.0 / 3.6) == 35, "default MPH display converts the Bambino top speed")
 	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	await process_frame
+	check(menus.page == menus.Page.GARAGE and race.driver.number == 42, "garage opens with the original driver")
+	tap_pad(JOY_BUTTON_A)
+	tap_pad(JOY_BUTTON_DPAD_UP)
+	tap_pad(JOY_BUTTON_A)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_RIGHT)
+	tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_DPAD_RIGHT)
+	check(race.kart.model.nose_number.text == "43" and race.driver.number == 42, "unsaved number is visible only in preview")
+	tap_pad(JOY_BUTTON_B)
+	check(menus.page == menus.Page.TITLE and race.kart.model.nose_number.text == "42", "garage cancel restores the live model")
+	tap_key(KEY_ENTER)
+	tap_key(KEY_ENTER)
+	for letter in "Alex":
+		var event := InputEventKey.new()
+		event.pressed = true
+		event.unicode = letter.unicode_at(0)
+		root.push_input(event)
+	check(menus.editor.draft.driver_name == "Alex", "typing replaces the previous name in the garage")
+	tap_key(KEY_ESCAPE)
+	tap_key(KEY_ENTER)
+	tap_pad(JOY_BUTTON_DPAD_UP)
+	tap_key(KEY_ENTER)
+	for field in 3:
+		tap_key(KEY_DOWN)
+		tap_key(KEY_RIGHT)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	var loaded := DriverProfile.new(race.driver.path)
+	check(loaded.driver_name == "IMT Racing" and loaded.number == 43 and loaded.shell == "Orange" and loaded.stripe == "Navy", "driver name, number and both colours reload from the isolated garage")
+	check(race.hud.driver.number == 43 and race.kart.model.rear_number.text == "43" and race.get_node("Ghost").model.nose_number.text == "43", "HUD, helmet and ghost use saved identity")
+	var restored = load("res://race/main.tscn").instantiate()
+	restored.settings_path = race.settings_path
+	restored.get_node("LapTiming").record_path = prefix + "_pb.cfg"
+	restored.get_node("Overlay/HandlingPanel").profile_path = ""
+	root.add_child(restored)
+	check(restored.driver.number == 43 and restored.kart.model.nose_number.text == "43" and restored.kart.model.helmet_paints["Pearl helmet"].albedo_color.is_equal_approx(DriverProfile.PALETTE.Orange), "fresh scene applies saved number and shell colour to the 3D model")
+	restored.free()
+	menus.rows[4].grab_focus()
+	if FileAccess.file_exists(race.driver.path):
+		DirAccess.remove_absolute(race.driver.path)
+	tap_key(KEY_UP)
+	tap_key(KEY_UP)
+	tap_key(KEY_DOWN)
 	tap_key(KEY_ENTER)
 	await process_frame
 	check(menus.page == menus.Page.SETTINGS and paused, "keyboard opens settings from the title")
@@ -278,7 +330,9 @@ func test_menus() -> void:
 		check(race.hud.use_mph, "Xbox D-pad adjusts the selected setting")
 		tap_pad(JOY_BUTTON_B)
 		await process_frame
-		check(menus.page == menus.Page.TITLE and menus.rows[1].has_focus(), "Xbox B returns focus to Settings")
+		check(menus.page == menus.Page.TITLE and menus.rows[3].has_focus(), "Xbox B returns focus to Settings")
+		tap_pad(JOY_BUTTON_DPAD_UP)
+		tap_pad(JOY_BUTTON_DPAD_UP)
 		tap_pad(JOY_BUTTON_DPAD_UP)
 		tap_pad(JOY_BUTTON_A)
 	await process_frame
@@ -354,6 +408,377 @@ func test_menus() -> void:
 	await process_frame
 	if FileAccess.file_exists(prefix + ".cfg"):
 		DirAccess.remove_absolute(prefix + ".cfg")
+
+func test_trial_options() -> void:
+	var prefix := "user://trial_test_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var race = load("res://race/main.tscn").instantiate()
+	race.settings_path = prefix + ".cfg"
+	race.get_node("LapTiming").record_path = prefix + "_pb.cfg"
+	race.get_node("Overlay/HandlingPanel").profile_path = ""
+	root.add_child(race)
+	var menus = race.get_node("Overlay/Menus")
+	var clock: LapTiming = race.timing
+	var track: LarkhallTrack = race.track
+	var kart: PlayerKart = race.kart
+	var forward := track.spawn_pose.basis.z
+	await process_frame
+	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	tap_key(KEY_UP)
+	tap_key(KEY_UP)
+	tap_key(KEY_ENTER)
+	check(menus.page == menus.Page.CONTROLLER, "Settings opens the controller calibration page")
+	if menus.page == menus.Page.CONTROLLER:
+		send_axis(JOY_AXIS_LEFT_X, 0.5)
+		var baseline := kart.steering_input()
+		tap_key(KEY_RIGHT)
+		check(kart.steering_input() > baseline and kart.steering_input() < 1, "sensitivity changes partial steering")
+		send_axis(JOY_AXIS_LEFT_X, 1.0)
+		check(is_equal_approx(kart.steering_input(), 1) and menus.settings.values.sensitivity == 6, "full lock is preserved without changing calibration")
+		send_axis(JOY_AXIS_LEFT_X, 0.0)
+		tap_pad(JOY_BUTTON_DPAD_DOWN)
+		tap_pad(JOY_BUTTON_DPAD_RIGHT)
+		tap_key(KEY_DOWN)
+		tap_key(KEY_RIGHT)
+		send_axis(JOY_AXIS_LEFT_X, 0.18)
+		send_axis(JOY_AXIS_TRIGGER_RIGHT, 0.05)
+		send_axis(JOY_AXIS_TRIGGER_LEFT, 0.05)
+		check(is_zero_approx(kart.steering_input()) and Input.get_action_strength("brake") == 0 and Input.get_action_strength("throttle") == 0, "saved deadzones suppress small stick and trigger inputs")
+		for axis in [JOY_AXIS_LEFT_X, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			send_axis(axis, 0)
+		var prefs := GameSettings.new(race.settings_path)
+		check(prefs.values.sensitivity == 6 and prefs.values.stick_zone == 4 and prefs.values.trigger_zone == 3, "controller preferences reload")
+		tap_key(KEY_DOWN)
+		tap_key(KEY_ENTER)
+		check(kart.stick_sensitivity == 1 and is_equal_approx(InputMap.action_get_deadzone("steer_left"), 0.15) and is_equal_approx(InputMap.action_get_deadzone("brake"), 0.04), "controller defaults restore original input response")
+		tap_pad(JOY_BUTTON_B)
+		tap_pad(JOY_BUTTON_B)
+		tap_key(KEY_UP)
+		tap_key(KEY_UP)
+		tap_key(KEY_UP)
+		tap_key(KEY_ENTER)
+	if menus.page != menus.Page.TRACK_LOG:
+		menus.show_page(menus.Page.TRACK_LOG)
+	var records := {}
+	for i in 4:
+		check(clock.best_ms == 0 and clock.ghost_ms == 0 and clock.completed == 0, "new combination %d starts with empty timing and ghost" % i)
+		race.restart()
+		clock.advance(track.line[0], STEP)
+		sample_lap(clock, track, 0.21+i*0.01)
+		check(clock.completed == 1 and clock.best_ms == clock.ghost_ms and clock.best_ms > 0, "valid lap and ghost in combination %d" % i)
+		records[clock.record_path] = clock.best_ms
+		if i == 0:
+			tap_key(KEY_DOWN)
+			tap_key(KEY_RIGHT)
+			check(track.spawn_pose.basis.z.dot(forward) < -0.95 and menus.race_day.best_text == "No lap yet", "layout selector reverses spawn and refreshes the log")
+		elif i == 1:
+			tap_pad(JOY_BUTTON_DPAD_DOWN)
+			tap_pad(JOY_BUTTON_DPAD_RIGHT)
+			check(kart.setup.top_speed_mps > 56.0/3.6 and race.trial.class_id == "honda_cadet", "Xbox class selection applies the preview tune")
+			var prefs := GameSettings.new(race.settings_path)
+			check(prefs.layout_id == "larkhall_reverse" and prefs.class_id == "honda_cadet", "layout and class selection persist")
+		elif i == 2:
+			tap_key(KEY_UP)
+			tap_key(KEY_LEFT)
+		else:
+			tap_key(KEY_DOWN)
+			tap_key(KEY_LEFT)
+	check(records.size() == 4 and clock.record_path == prefix + "_pb.cfg" and is_equal_approx(kart.setup.top_speed_mps, 56.0/3.6), "four distinct files and original Bambino slot restored")
+	for layout: String in race.trial.LAYOUTS:
+		for kart_class: String in race.trial.CLASSES:
+			race.trial.select(race, layout, kart_class)
+			check(clock.best_ms == records.get(clock.record_path) and clock.ghost_ms == clock.best_ms and is_equal_approx(clock.best_ghost.duration(), clock.best_ms/1000.0), "reload matching PB and ghost for %s %s" % [layout, kart_class])
+	menus.start_trial()
+	await drive_reference_lap(kart, track, 1)
+	check(clock.completed == 1 and clock.state == LapTiming.State.RUNNING, "reverse Cadet lap passes the directional gates through live input")
+	menus.settings.layout_id = race.trial.layout_id
+	menus.settings.class_id = race.trial.class_id
+	menus.settings.save()
+	var active_path := clock.record_path
+	var active_time := clock.best_ms
+	race.queue_free()
+	await process_frame
+	var fresh = load("res://race/main.tscn").instantiate()
+	fresh.settings_path = prefix + ".cfg"
+	fresh.get_node("LapTiming").record_path = prefix + "_pb.cfg"
+	fresh.get_node("Overlay/HandlingPanel").profile_path = ""
+	root.add_child(fresh)
+	check(fresh.timing.record_path == active_path and fresh.timing.best_ms == active_time and fresh.timing.ghost_ms == active_time and fresh.track.spawn_pose.basis.z.dot(forward) < -0.95, "fresh launch restores the chosen layout, class and correct record")
+	fresh.queue_free()
+	paused = false
+	await process_frame
+	for file: String in records.keys() + [prefix + ".cfg"]:
+		if file.begins_with(prefix) and FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
+
+func test_ai_practice() -> void:
+	var prefix := "user://ai_check_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var race = load("res://race/main.tscn").instantiate()
+	race.get_node("Overlay/HandlingPanel").profile_path = ""
+	race.get_node("LapTiming").record_path = prefix + "_pb.cfg"
+	race.settings_path = ""
+	root.add_child(race)
+	var menus = race.get_node("Overlay/Menus")
+	var track: LarkhallTrack = race.track
+	var player: PlayerKart = race.kart
+	var original_layer := player.collision_layer
+	race.trial.select(race, "larkhall_reverse", "honda_cadet")
+	var original_pose := track.spawn_pose
+	var original_speed := player.setup.top_speed_mps
+	var original_file: String = race.timing.record_path
+	race.timing.best_ms = 91234
+	var saved_ghost: GhostLap = race.timing.best_ghost
+	await process_frame
+	tap_pad(JOY_BUTTON_DPAD_DOWN)
+	tap_pad(JOY_BUTTON_A)
+	await process_frame
+	check(race.practice != null and not paused, "Xbox launches AI Practice directly from the title")
+	if not race.practice:
+		paused = false
+		race.queue_free()
+		await process_frame
+		return
+	var session = race.practice
+	var rival: PlayerKart = session.rival
+	var pilot = session.pilot
+	var clock: LapTiming = session.rival_clock
+	var grid := rival.global_transform
+	for i in 10:
+		await physics_frame
+	check(not pilot.started and grid.is_equal_approx(rival.global_transform) and player.to_local(grid.origin).z < -2, "AI waits ahead for the player to start")
+	check(track.spawn_pose.basis.z.dot(original_pose.basis.z) < -0.95 and player.setup != rival.setup and is_equal_approx(player.setup.top_speed_mps, rival.setup.top_speed_mps), "practice stages two independent Bambinos on forward Track A")
+	check(not race.get_node("Ghost").is_physics_processing() and not race.timing.is_physics_processing(), "practice suspends time-trial timing and ghost playback")
+	Input.action_press("throttle")
+	for i in 120:
+		await physics_frame
+	Input.action_release("throttle")
+	check(pilot.started and rival.velocity.length() > 8 and player.velocity.length() > 8 and clock.state == LapTiming.State.RUNNING, "both karts launch and cross the start line")
+	tap_key(KEY_ESCAPE)
+	var stopped := rival.position
+	var frozen := clock.elapsed
+	for i in 8:
+		await physics_frame
+	check(paused and rival.position == stopped and clock.elapsed == frozen, "practice pause freezes rival and its lap clock")
+	tap_key(KEY_ESCAPE)
+	send_key(KEY_G, true)
+	await physics_frame
+	await physics_frame
+	send_key(KEY_G, false)
+	check(session.watching and race.follow_camera.target == rival, "G switches the camera to the AI")
+	var clean := true
+	var braking := 0
+	var left := false
+	var right := false
+	var best_speed := 0.0
+	var largest_step := 0.0
+	var previous := rival.position
+	for tick in 11000:
+		await physics_frame
+		clean = clean and not rival.on_grass and not rival.get_slide_collision_count() and clock.state != LapTiming.State.INVALID
+		if pilot.controls.z > 0.05:
+			braking += 1
+		left = left or pilot.controls.x < -0.1
+		right = right or pilot.controls.x > 0.1
+		best_speed = maxf(best_speed, rival.velocity.length())
+		largest_step = maxf(largest_step, previous.distance_to(rival.position))
+		previous = rival.position
+		if clock.completed >= 2:
+			break
+	print("AI practice: ", clock.completed, " laps, last ", clock.last_ms, " ms, braking ticks ", braking)
+	check(clock.completed == 2 and clock.last_ms < 95000 and clean, "AI completes two valid laps on tarmac without barrier contact")
+	check(pilot.recoveries == 0 and largest_step < 0.30 and best_speed > 14 and best_speed <= rival.setup.top_speed_mps+0.01, "AI drives the full lap without warping or exceeding the Bambino limit")
+	check(braking > 20 and left and right and player.velocity.is_zero_approx(), "AI uses both steering directions and pedal braking while the player is parked")
+	check(clock.record_path.is_empty() and session.player_clock.record_path.is_empty() and clock.best_ms > 0 and clock.ghost_ms == 0, "practice clocks have session bests without persistent records")
+	# Move the rival beyond the road edge on a clear stretch of the straight.
+	pilot.index = 9
+	pilot.place_on_line()
+	rival.position += rival.basis.x * 5.2
+	var displaced := rival.position
+	var returned := false
+	for i in 180:
+		await physics_frame
+		if i < 150 and track.is_on_road(rival.position):
+			returned = true
+	check(not track.is_on_road(displaced) and returned and pilot.recoveries == 0, "AI steers off the grass before the 2.5 second rescue timeout")
+	check(track.is_on_road(rival.position) and pilot.index > 11 and rival.velocity.length() > 6, "AI accelerates away down the straight after rejoining")
+	# Pin the kart in place for longer than the blocked timeout.
+	var pinned := rival.global_transform
+	for i in 180:
+		rival.place_at(pinned)
+		await physics_frame
+		if pilot.recoveries > 0:
+			break
+	check(pilot.recoveries == 1 and clock.state == LapTiming.State.WAITING, "blocked rival is realigned and the interrupted lap discarded")
+	for i in 80:
+		await physics_frame
+	check(rival.velocity.length() > 5 and track.is_on_road(rival.position), "recovered rival resumes driving")
+	send_key(KEY_R, true)
+	await physics_frame
+	await physics_frame
+	send_key(KEY_R, false)
+	check(not session.watching and not pilot.started and rival.position.is_equal_approx(grid.origin) and player.position.is_equal_approx(track.spawn_pose.origin), "R resets both karts and restores player control")
+	var view := InputEventJoypadButton.new()
+	view.device = 1
+	view.button_index = JOY_BUTTON_X
+	for down in [true, false]:
+		view.pressed = down
+		Input.parse_input_event(view)
+		Input.flush_buffered_events()
+		await physics_frame
+	check(session.watching and pilot.started and race.get_node("Ghost").enabled, "Xbox X starts an observation lap from the grid without toggling the saved ghost")
+	tap_key(KEY_ESCAPE)
+	tap_key(KEY_UP)
+	tap_key(KEY_ENTER)
+	await process_frame
+	check(race.practice == null and race.follow_camera.target == player and player.collision_layer == original_layer and not player.controller.is_valid(), "leaving practice removes the rival and restores the player")
+	check(track.spawn_pose.is_equal_approx(original_pose) and player.setup.top_speed_mps == original_speed and race.timing.best_ms == 91234 and race.timing.best_ghost == saved_ghost and race.timing.record_path == original_file and not FileAccess.file_exists(original_file), "practice preserves the previous class, layout, record and ghost")
+	tap_key(KEY_ENTER)
+	tap_key(KEY_ENTER)
+	check(not paused and race.timing.is_physics_processing() and race.get_node("Ghost").is_physics_processing(), "time trial remains playable after AI practice")
+	paused = false
+	race.queue_free()
+	await process_frame
+
+func test_sprint() -> void:
+	var race = load("res://race/main.tscn").instantiate()
+	race.settings_path = ""
+	race.get_node("Overlay/HandlingPanel").profile_path = ""
+	race.get_node("LapTiming").record_path = "user://sprint_%d_%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	root.add_child(race)
+	var menus = race.get_node("Overlay/Menus")
+	race.trial.select(race, "larkhall_reverse", "honda_cadet")
+	var saved_pose: Transform3D = race.track.spawn_pose
+	var kart: PlayerKart = race.kart
+	var saved_layer := kart.collision_layer
+	var saved_speed := kart.setup.top_speed_mps
+	var file: String = race.timing.record_path
+	race.timing.best_ms = 87654
+	var ghost: GhostLap = race.timing.best_ghost
+	await process_frame
+	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_A)
+	check(menus.page == menus.Page.RACE_SETUP and menus.level == 1 and "5 laps" in menus.rows[1].text, "Single Race opens at five laps and Club difficulty")
+	tap_pad(JOY_BUTTON_DPAD_DOWN)
+	tap_pad(JOY_BUTTON_DPAD_RIGHT)
+	check("8 laps" in menus.rows[1].text, "Xbox selects eight laps")
+	tap_key(KEY_RIGHT)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_LEFT)
+	check("Rookie" in menus.rows[2].text, "keyboard selects Rookie")
+	tap_pad(JOY_BUTTON_DPAD_LEFT)
+	check("Expert" in menus.rows[2].text, "Xbox cycles to Expert")
+	tap_key(KEY_LEFT)
+	tap_key(KEY_UP)
+	tap_key(KEY_UP)
+	tap_key(KEY_ENTER)
+	var grid = race.sprint
+	check(grid != null and grid.laps == 3 and grid.difficulty == 1 and grid.field.size() == 8 and grid.standings[4] == grid.player, "three-lap Club grid starts the player in P5")
+	if not grid:
+		paused = false
+		race.free()
+		return
+	var start := kart.position
+	var numbers := {}
+	for entry in grid.field:
+		numbers[entry.number] = true
+	check(numbers.size() == 8 and grid.player.number == race.driver.number and race.track.spawn_pose.basis.z.dot(saved_pose.basis.z) < -0.95, "eight distinct drivers on forward Track A")
+	var a: PlayerKart = grid.field[0].body
+	var b: PlayerKart = grid.field[1].body
+	b.global_transform = a.global_transform
+	b.position += a.basis.x * 1.1
+	a.velocity = a.basis.x * 4
+	grid.update_pack(STEP)
+	check(grid.contacts == 1 and a.position.distance_to(b.position) >= 1.34 and b.velocity.length() > a.velocity.length(), "kart contact separates chassis and transfers closing speed")
+	var one = grid.field[0]
+	var two = grid.field[1]
+	one.finished = true
+	two.finished = true
+	one.finish_time = 100
+	two.finish_time = 101
+	one.penalty = 2
+	check(grid.ahead(two, one) and not grid.ahead(one, two), "two-second penalty reverses a one-second lead")
+	grid.restart()
+	Input.action_press("throttle")
+	for tick in 150:
+		await physics_frame
+	check(kart.position == start and grid.countdown > 0 and grid.elapsed == 0 and a.velocity.is_zero_approx(), "red lights hold the field even at full throttle")
+	tap_key(KEY_ESCAPE)
+	var frozen: float = grid.countdown
+	for tick in 8:
+		await physics_frame
+	check(paused and grid.countdown == frozen, "pause freezes the lights")
+	tap_key(KEY_ESCAPE)
+	for tick in 245:
+		await physics_frame
+	Input.action_release("throttle")
+	check(grid.player.clock.state == LapTiming.State.RUNNING and kart.velocity.length() > 8 and grid.player.penalty == 0, "green releases the player's normal throttle and starts lap one")
+	var gate: int = grid.player.clock.last_gate
+	send_key(KEY_R, true)
+	await physics_frame
+	await physics_frame
+	send_key(KEY_R, false)
+	check(grid.player.penalty == 2 and grid.player.protection > 1 and grid.player.clock.last_gate == gate and kart.velocity.length() < 1, "R recovers at the last gate with temporary protection and a two-second penalty")
+	kart.position += kart.basis.x*14
+	await physics_frame
+	await physics_frame
+	check(grid.player.penalty == 4 and grid.player.clock.completed == 0 and race.track.is_on_road(kart.position), "leaving the checkpoint corridor triggers recovery without gaining a lap")
+	one.pilot.stalled = 3
+	one.pilot.furthest = (one.pilot.index+5)%race.track.line.size()
+	await physics_frame
+	await physics_frame
+	check(one.penalty == 2 and one.protection > 1 and one.pilot.started, "blocked AI rejoins under the same recovery rules")
+	tap_key(KEY_ESCAPE)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	check(not paused and grid.countdown > 3 and grid.player.penalty == 0 and grid.contacts == 0 and kart.position == start, "restart restages all drivers and clears penalties")
+	# Drive the human entry through the same controller interface for a full race.
+	var pilot = preload("res://kart/pack_driver.gd").new()
+	pilot.slot = grid.player.slot
+	pilot.prepare(kart)
+	grid.player.pilot = pilot
+	kart.controller = pilot.drive
+	pilot.recovered.connect(grid.player.request_recovery)
+	grid.restart()
+	var passes := false
+	var defended := false
+	var changed := false
+	for tick in 21000:
+		await physics_frame
+		if grid.complete:
+			break
+		if tick % 10 == 0:
+			for entry in grid.field:
+				passes = passes or entry.pilot.tactic == "Pass"
+				defended = defended or entry.pilot.tactic == "Defend"
+			changed = changed or grid.standings[4] != grid.player
+	check(changed and passes and defended, "drivers attempt passes, defend corners and change position")
+	check(grid.complete and paused and menus.page == menus.Page.RESULTS and grid.player.clock.completed == 3 and grid.player.finish_time > 0, "three real laps lead to the results screen")
+	var ordered := true
+	var clean := true
+	for i in grid.standings.size():
+		var entry = grid.standings[i]
+		ordered = ordered and (i == 0 or grid.ahead(grid.standings[i-1], entry))
+		clean = clean and entry.penalty == 0 and entry.clock.completed >= 2 and entry.clock.best_ms > 0 and entry.clock.record_path.is_empty()
+	check(ordered and clean, "all eight karts complete multiple clean laps with sorted results and private clocks")
+	print("Club race P", grid.standings.find(grid.player)+1, ", time ", grid.player.finish_time, ", contact steps ", grid.contacts)
+	kart.controller = Callable()
+	grid.player.pilot = null
+	if grid.complete:
+		tap_pad(JOY_BUTTON_A)
+		check(not paused and kart.visible and not kart.controller.is_valid() and not grid.complete and grid.player.clock.completed == 0 and grid.countdown > 3, "Race again returns player control at the lights")
+		tap_pad(JOY_BUTTON_START)
+		tap_key(KEY_UP)
+		tap_key(KEY_ENTER)
+	else:
+		menus.open_title()
+	check(race.sprint == null and kart.collision_layer == saved_layer and not kart.held_on_grid and kart.setup.top_speed_mps == saved_speed and race.track.spawn_pose.is_equal_approx(saved_pose), "leaving the grid restores the previous Time Trial kart and direction")
+	check(race.timing.record_path == file and race.timing.best_ms == 87654 and race.timing.best_ghost == ghost and not FileAccess.file_exists(file) and race.timing.is_physics_processing() and race.get_node("Ghost").is_physics_processing(), "racing leaves time-trial saves and ghost untouched")
+	paused = false
+	race.queue_free()
+	await process_frame
 
 func test_driver_rig(kart: PlayerKart) -> void:
 	var arms := kart.model.find_children("Forearm*", "MeshInstance3D", true, false)
@@ -704,10 +1129,10 @@ func test_bindings() -> void:
 
 # Exercise the actual input, physics and track together at a conservative pace.
 # Unwrapped sample indices ensure a shortcut cannot satisfy this check.
-func drive_reference_lap(kart: PlayerKart, track: LarkhallTrack) -> void:
+func drive_reference_lap(kart: PlayerKart, track: LarkhallTrack, laps := 3) -> void:
 	var count := track.line.size()
 	var progress := count - 4
-	var finish := 4 * count + 2 # First crossing starts the clock; the next three finish laps.
+	var finish := (laps+1) * count + 2 # First crossing starts the clock.
 	var all_on_road := true
 	for tick in 40500:
 		var point := Vector2(kart.position.x, kart.position.z)
@@ -728,5 +1153,5 @@ func drive_reference_lap(kart: PlayerKart, track: LarkhallTrack) -> void:
 		all_on_road = all_on_road and not kart.on_grass
 	for action in ["throttle", "steer_left", "steer_right"]:
 		Input.action_release(action)
-	check(progress >= finish, "three consecutive Larkhall laps through normal driving input")
+	check(progress >= finish, "%d Larkhall laps through normal driving input" % laps)
 	check(all_on_road, "reference lap stays on tarmac through every hairpin")

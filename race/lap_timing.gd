@@ -23,16 +23,29 @@ var previous_pose := Transform3D.IDENTITY
 var previous_steer := 0.0
 var directions := PackedVector2Array()
 
-func bind(driver: PlayerKart, circuit: LarkhallTrack) -> void:
+func bind(driver: PlayerKart, circuit: LarkhallTrack, persistent := true) -> void:
 	kart = driver
 	track = circuit
 	process_physics_priority = 1 # Sample the position after the kart moves.
+	if persistent:
+		select_record(record_path if not record_path.is_empty() else "user://%s_pb.cfg" % track.LAYOUT_ID)
+	else:
+		select_record("")
+
+func select_record(path: String) -> void:
+	record_path = path
+	last_ms = 0
+	completed = 0
+	best_ms = 0
+	ghost_ms = 0
+	best_ghost = GhostLap.new()
+	save_failed = false
+	directions.clear()
 	for i in range(0, track.line.size(), GATE_STRIDE):
 		var before := track.line[posmod(i-1, track.line.size())] if i > 0 else track.line[0]
 		directions.append((track.line[(i+1) % track.line.size()] - before).normalized())
-	if record_path.is_empty():
-		record_path = "user://%s_pb.cfg" % track.LAYOUT_ID
-	merge_saved_record()
+	if not record_path.is_empty():
+		merge_saved_record()
 	reset_attempt()
 
 func reset_attempt() -> void:
@@ -84,15 +97,19 @@ func advance(point: Vector2, dt: float) -> void:
 		if state == State.RUNNING and next == 0:
 			last_ms = maxi(1, roundi((elapsed + dt*finish)*1000))
 			completed += 1
-			if ghost_ms == 0 or last_ms < ghost_ms or save_failed:
+			if record_path.is_empty():
+				best_ms = last_ms if best_ms == 0 else mini(last_ms, best_ms)
+			elif ghost_ms == 0 or last_ms < ghost_ms or save_failed:
 				recording.append(elapsed + dt*finish, crossing_pose, crossing_steer, true)
 				update_record()
 		recording = GhostLap.new()
-		recording.append(0.0, crossing_pose, crossing_steer)
+		if not record_path.is_empty():
+			recording.append(0.0, crossing_pose, crossing_steer)
 		state = State.RUNNING
 		last_gate = 0
 		elapsed = dt*(1.0-finish)
-		recording.append(elapsed, pose, previous_steer)
+		if not record_path.is_empty():
+			recording.append(elapsed, pose, previous_steer)
 		return
 	if state != State.RUNNING:
 		return
@@ -104,7 +121,8 @@ func advance(point: Vector2, dt: float) -> void:
 	if next != 0 and crossing(start, point, next) != NO_CROSSING:
 		last_gate = next
 	elapsed += dt
-	recording.append(elapsed, pose, previous_steer)
+	if not record_path.is_empty():
+		recording.append(elapsed, pose, previous_steer)
 
 func in_current_section(point: Vector2) -> bool:
 	# Include the segments adjoining each gate for karts turning on its outside edge.

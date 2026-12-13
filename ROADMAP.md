@@ -1,6 +1,6 @@
 # HMT Karting development roadmap
 
-**Milestone 5A is ready for review.** Press F5 in Godot 4.8. Choose **Time Trial** to review the Larkhall Track log, then **Start Time Trial**. Cross the chequered line forwards to start your first flying lap. For the pits, stay left at the final bend, follow the gold line past the assembly boxes and rejoin on the start straight.
+**Milestones 6B and 6C are ready for driver review.** Press F5 in Godot 4.8 and choose **Single Race → Start race**. You start P5 on a grid of eight Bambinos at Larkhall. The default is five laps on Club difficulty. Hold W or RT for the green lights.
 
 ## Play
 
@@ -17,8 +17,8 @@ $godot = 'D:\Dev\Godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_conso
 | Accelerate | W or ↑ | RT |
 | Brake | S or ↓ | LT |
 | Steer | A/D or ←/→ | Left stick |
-| Return to the start | R | Y |
-| Show or hide ghost | G | X |
+| Recover in Single Race (+2 s), return to the start in other modes | R | Y |
+| Watch AI / return to kart in practice, toggle ghost in Time Trial | G | X |
 | Pause or resume | Esc | Menu |
 | Open handling settings | F3 | Menu → Kart handling |
 
@@ -98,16 +98,45 @@ Godot 4.7.2 passed 71 automated checks, including three consecutive timed laps. 
 - [x] Godot 4.8 passed the 180-frame launch check and 115 automated checks, including both hands at 49 steering positions, Track log navigation and ghost states. Keyboard and Xbox inputs were simulated. See the [settings screen](art/previews/settings.png) and [pause menu](art/previews/pause.png).
 - [ ] **Driver check.** Try navigating with the D-pad and A/B. Drive at 100% and 125% zoom, pause mid-lap and resume. Switch units, close and relaunch to check your preferences. Record keyboard and physical Xbox observations separately.
 
-### 5B and 5C — After 5A review
+### 5B — Driver profile
 
-- [ ] **5B** Save a driver name, number and helmet colours. Check the profile in the garage view and on the kart.
-- [ ] **5C** Select circuits and kart classes. Store records and ghosts per layout and class, preserving the original Larkhall Bambino history. Check controller sensitivity and deadzones.
+- [x] Preview a name, race number and helmet colours in the [garage](art/previews/garage.png) and [rear view](art/previews/garage-rear.png). Save or cancel without changing lap records.
+- [ ] **Driver check.** Set a number and two colours, save, relaunch and check the kart, helmet, Track log and driving HUD.
+
+### 5C — Trial selection and controller calibration
+
+- [x] Select Larkhall Track A or reverse practice and Bambino or a [Honda Cadet preview](art/previews/trial-options.png). The preview shares the model and handling sliders, with provisional acceleration and a 72 km/h speed limit. Larkhall remains the only venue until milestone 8.
+- [x] Remember the selection and keep all four PB and ghost files separate. The original Track A Bambino slot remains in place.
+- [x] Adjust stick sensitivity, stick and trigger deadzones in [Controller](art/previews/controller.png). Test inputs on live meters or restore defaults.
+- [x] Godot 4.8 passed the import, 180-frame launch and 148 automated checks. Simulated inputs completed a reverse Cadet lap and three forward Bambino laps. A fresh scene restored the selected record and ghost. Keyboard and Xbox hardware checks remain separate.
+- [ ] **Driver check.** Compare the four combinations and switch back to your original Bambino ghost. Test the calibration bars and steering feel on a physical Xbox controller.
 
 ## 6. Race weekends
 
-- [ ] **6A** Follow one AI Bambino around Larkhall. Check braking points, line choice, turn-in and recovery with the shared kart physics.
-- [ ] **6B** Fill an eight-kart grid. Test close racing, passing, defending, kart contact and recovery.
-- [ ] **6C** Run individual races with starting lights, positions, results, penalties and three difficulty settings. Choose three, five or eight laps, defaulting to five.
+### 6A — One AI Bambino
+
+- [x] [Follow a blue Bambino](art/previews/ai-follow.png) on Larkhall Track A. It drives a smoothed racing line using steering, throttle and brakes through the same physics as the player.
+- [x] [Watch the AI](art/previews/ai-braking.png) with live speed, pedal input, steering and independent session timing. Pause and reset both karts together. Keep Time Trial saves separate.
+- [x] Three consecutive measured laps took 1:18.392, 1:17.964 and 1:17.966 with no grass, wall contact or recovery resets. An off-line kart steers back from the verge. A blocked kart resets on the line after 2.5 seconds without progress and abandons its current lap.
+- [x] Godot 4.8 imported the project, ran the 180-frame launch check and passed 168 automated checks. Keyboard and Xbox events were simulated. The checks include switching cameras, recovery and restoration of the previous Time Trial combination and records.
+- [ ] **Driver review.** Follow through the first complex and the banked hairpin. Try watching the same braking points from the AI camera. Record whether the pace, turn-in and exit line feel natural. Practice has no kart contact or race classification.
+
+### 6B — Eight-kart racing
+
+- [x] Stage the player's Bambino and seven individually numbered, coloured opponents on the [staggered grid](art/previews/race-grid.png). AI drivers look ahead, brake for traffic, commit to passes and defend corner entries.
+- [x] Resolve [kart contact](art/previews/race-pack.png) after the eight physics steps. Rejoin at the last valid gate with 1.5 seconds of protection, extended while another kart is too close. Blocked AI drivers recover after 2.5 seconds without progress.
+- [ ] **Driver review.** Try a side-by-side start, follow into the first complex and pass on the straight. Check for crowding, contact strength and space to rejoin. AI Practice remains a separate non-contact mode.
+
+### 6C — Single Race
+
+- [x] Choose [3, 5 or 8 laps and Rookie, Club or Expert](art/previews/race-setup.png). Run the lights, position tower, race clock, lap times, map and [results](art/previews/race-results.png). Reset or miss a gate for a two-second penalty. Finishers rank by adjusted time, then remaining karts by distance.
+- [x] Automated races with a test driver in the player seat finished P3 over three Club laps, P1 over five Rookie laps including a blocked-kart recovery, and P7 over eight Expert laps. These are simulation observations. Human difficulty still needs review.
+- [x] Godot 4.8 passed import, the 180-frame launch check and 189/189 automated checks, including simulated keyboard and Xbox inputs. Reviewed the race setup, grid, pack, [finish](art/previews/race-finish.png) and results in Forward+.
+- [ ] **Keyboard review.** Start a three-lap race, recover with R, finish and check the penalty on the results sheet. Try Race again, then return to Time Trial and confirm your original record.
+- [ ] **Xbox hardware review.** Use the D-pad and A to change the length and difficulty. Hold RT on the lights, use LT and the stick in traffic, recover with Y, then use Menu to pause and restart.
+
+### Next checks after review
+
 - [ ] **6D** Save between optional practice, two flying qualifying laps, two heats and a final. Qualifying sets the first grid, Heat 1 sets the second, and combined scores determine the final grid.
 - [ ] **6E** Review engine audio, tyre scrub, contact sounds and track ambience.
 
