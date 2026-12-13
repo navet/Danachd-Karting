@@ -1,13 +1,17 @@
 # HMT Karting
 
-A kart-racing time trial built in Godot 4.7.2. Drive the orange **#42 Bambino** around hand-built Larkhall Track A, beat your personal best, and tune the kart's handling to your liking.
+A kart-racing time trial built in Godot 4.8. Drive the orange **#42 Bambino** around hand-built Larkhall Track A, beat your personal best, and tune the kart's handling to your liking.
 
 ![Timing gantry over the start straight](art/previews/start-line-crossing.png)
 
 ## Run it
 
-- **Windows:** open [`build/windows/HMT Karting.exe`](<build/windows/HMT Karting.exe>).
-- **Source:** open `project.godot` in Godot 4.7.2 (Forward+ renderer) and press **F5**.
+- **Latest changes** — open `project.godot` in Godot 4.8 (Forward+ renderer) and press **F5**.
+- **Last Windows build** — open [`build/windows/HMT Karting.exe`](<build/windows/HMT Karting.exe>) if available. This build is refreshed on request.
+
+Choose **Time Trial** to open the Larkhall Track log, then **Start Time Trial** to drive the #42. Use the arrow keys and Enter or the Xbox D-pad and A. Esc or B goes back. Use left and right to change a setting.
+
+![HMT Karting title screen at Larkhall](art/previews/title.png)
 
 ## Controls
 
@@ -18,9 +22,12 @@ A kart-racing time trial built in Godot 4.7.2. Drive the orange **#42 Bambino** 
 | Steer | A / D or ← / → | Left stick |
 | Show or hide ghost | G | X |
 | Reset to grid | R | Y |
-| Pause & tune handling | F3 | Menu |
+| Pause / resume | Esc | Menu |
+| Kart handling | F3 | Menu → Kart handling |
 
 ## Time trial
+
+The [Track log](art/previews/track-log.png) shows the circuit, your personal best and ghost status. **Ready** means the ghost matches your best. If the recorded ghost is slower, the log shows its time. **Set a lap** means you need to complete a valid lap to record a ghost.
 
 Cross the chequered line in the racing direction to start a flying lap. The clock tracks the **current lap**, **last lap** and **personal best**. Checkpoints must be crossed in order — reversing, skipping a gate or cutting invalidates the lap, so cross the line forwards again to start a fresh attempt. A quicker valid lap is saved automatically per layout (`user://larkhall_track_a_pb.cfg`), and resetting to the grid keeps your completed times.
 
@@ -28,9 +35,13 @@ A translucent aqua kart replays your fastest recorded valid lap. It starts with 
 
 ![The orange Bambino chasing its saved ghost at Larkhall](art/previews/pb-ghost.png)
 
+## Settings
+
+Choose Settings on the title screen, Track log or pause screen. MPH is the default. Switch to KM/H, adjust driving zoom from 75% to 150%, or change graphics quality, shadows, resolution, fullscreen and VSync. Changes save automatically to `user://settings.cfg`. Fullscreen uses the desktop display mode and scales 3D rendering to the selected resolution. Use a standalone game window for display changes.
+
 ## Handling tuning
 
-Press **F3** (Xbox **Menu**) to pause and open the tuning panel. Changes apply live and save to a player profile:
+Press **F3** or choose **Kart handling** from the pause menu. Changes apply live and save to a player profile.
 
 - Lift-off braking, brake strength and steering response
 - Cornering grip and lateral grip recovery

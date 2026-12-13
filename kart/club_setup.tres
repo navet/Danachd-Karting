@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="KartSetup" format=3]
+[gd_resource type="Resource" script_class="KartSetup" format=3 uid="uid://bm77ldx6t3btd"]
 
-[ext_resource type="Script" path="res://kart/kart_setup.gd" id="1"]
+[ext_resource type="Script" uid="uid://dp7lcy05i677u" path="res://kart/kart_setup.gd" id="1"]
 
 [resource]
 script = ExtResource("1")

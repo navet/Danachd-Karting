@@ -17,6 +17,7 @@ func check(condition: bool, description: String) -> void:
 		printerr("FAIL  ", description)
 
 func run() -> void:
+	await test_menus()
 	var race = FIRST_DRIVE.instantiate()
 	var panel = race.get_node("Overlay/HandlingPanel")
 	panel.profile_path = "user://test_handling_%d_%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -189,6 +190,12 @@ func test_ghost(race) -> void:
 	var j := i+GhostLap.STRIDE
 	clock.elapsed = (replay.frames[i]+replay.frames[j])*0.5
 	ghost.update_playback()
+	var replay_position := ghost.position
+	tap_key(KEY_ESCAPE)
+	for i_tick in 4:
+		await physics_frame
+	check(paused and ghost.position == replay_position and ghost.visible, "pausing keeps the active ghost at its recorded position")
+	tap_key(KEY_ESCAPE)
 	var midpoint := replay.pose_at(i).origin.lerp(replay.pose_at(j).origin, 0.5)
 	check(ghost.visible and ghost.position.distance_to(midpoint)<0.001 and ghost.find_children("*", "CollisionObject3D", true, false).is_empty(), "visible ghost interpolates the recorded line without colliders")
 	race.restart()
@@ -231,20 +238,155 @@ func test_legacy_ghost(race) -> void:
 	DirAccess.remove_absolute(path)
 	fresh.queue_free()
 
+func tap_pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.device = 1
+		event.button_index = button
+		event.pressed = down
+		root.push_input(event)
+
+func tap_key(code: Key) -> void:
+	send_key(code, true)
+	send_key(code, false)
+
+func test_menus() -> void:
+	var prefix := "user://menu_test_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var race = load("res://race/main.tscn").instantiate()
+	race.settings_path = prefix + ".cfg"
+	race.get_node("LapTiming").record_path = prefix + "_pb.cfg"
+	race.get_node("Overlay/HandlingPanel").profile_path = ""
+	root.add_child(race)
+	var menus = race.get_node("Overlay/Menus")
+	await process_frame
+	check(paused and menus.showroom.current and not race.hud.visible and menus.rows[0].has_focus(), "title opens on Time Trial with the simulation paused")
+	check(race.hud.use_mph and race.hud.display_speed(56.0 / 3.6) == 35, "default MPH display converts the Bambino top speed")
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	await process_frame
+	check(menus.page == menus.Page.SETTINGS and paused, "keyboard opens settings from the title")
+	tap_key(KEY_RIGHT)
+	check(not race.hud.use_mph and race.hud.display_speed(56.0 / 3.6) == 56, "keyboard changes the HUD to KM/H")
+	if menus.page == menus.Page.SETTINGS:
+		menus.change_setting("zoom", 1)
+		menus.change_setting("quality", -1)
+		menus.change_setting("shadows", 1)
+		check(is_equal_approx(race.follow_camera.size, 31.0 / 1.05) and not race.get_node("Sun").shadow_enabled and not race.get_node("World").environment.ssao_enabled, "zoom, graphics and independent shadows apply to the live scene")
+		var saved := GameSettings.new(race.settings_path)
+		check(saved.values == menus.settings.values and not menus.settings.save_failed, "display settings reload from an isolated profile")
+		tap_pad(JOY_BUTTON_DPAD_LEFT)
+		check(race.hud.use_mph, "Xbox D-pad adjusts the selected setting")
+		tap_pad(JOY_BUTTON_B)
+		await process_frame
+		check(menus.page == menus.Page.TITLE and menus.rows[1].has_focus(), "Xbox B returns focus to Settings")
+		tap_pad(JOY_BUTTON_DPAD_UP)
+		tap_pad(JOY_BUTTON_A)
+	await process_frame
+	check(paused and menus.page == menus.Page.TRACK_LOG and menus.rows[0].has_focus() and menus.showroom.size == 74.0, "Time Trial opens the Larkhall aerial track log with Start focused")
+	check(menus.race_day.best_text == "No lap yet" and menus.race_day.ghost_text == "Set a lap", "fresh track log has no example times or ghost")
+	tap_pad(JOY_BUTTON_DPAD_LEFT)
+	tap_pad(JOY_BUTTON_A)
+	await process_frame
+	check(menus.page == menus.Page.SETTINGS and paused, "Xbox opens settings from the log")
+	tap_pad(JOY_BUTTON_B)
+	await process_frame
+	check(menus.page == menus.Page.TRACK_LOG and menus.rows[2].has_focus() and menus.showroom.size == 74.0, "closing settings restores log camera and focus")
+	tap_pad(JOY_BUTTON_B)
+	check(menus.page == menus.Page.TITLE and menus.rows[0].has_focus() and menus.showroom.size < 3.0, "Xbox B backs out to the live kart")
+	tap_key(KEY_ENTER)
+	tap_key(KEY_ESCAPE)
+	check(menus.page == menus.Page.TITLE and paused, "Escape also returns from track log to title")
+	tap_key(KEY_ENTER)
+	await process_frame
+	tap_pad(JOY_BUTTON_A)
+	await process_frame
+	check(not paused and race.hud.visible and race.follow_camera.current, "Xbox D-pad and A launch the time trial")
+	if paused:
+		menus.start_trial()
+	Input.action_press("throttle")
+	for i in 118:
+		await physics_frame
+	Input.action_release("throttle")
+	tap_pad(JOY_BUTTON_START)
+	var elapsed: float = race.timing.elapsed
+	var position: Vector3 = race.kart.position
+	for i in 8:
+		await physics_frame
+	check(paused and elapsed > 0 and race.timing.elapsed == elapsed and race.kart.position == position and menus.page == menus.Page.PAUSE, "Xbox Menu pauses an active lap and freezes movement")
+	tap_pad(JOY_BUTTON_DPAD_UP)
+	tap_pad(JOY_BUTTON_DPAD_UP)
+	tap_pad(JOY_BUTTON_A)
+	await process_frame
+	check(paused and menus.page == menus.Page.SETTINGS and race.timing.elapsed == elapsed, "settings opened from pause keep the active lap frozen")
+	tap_key(KEY_ESCAPE)
+	check(paused and menus.page == menus.Page.PAUSE, "closing pause settings returns to the pause menu")
+	tap_key(KEY_ESCAPE)
+	check(not paused and race.hud.visible, "Escape resumes the same trial")
+	tap_key(KEY_ESCAPE)
+	await process_frame
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	check(not paused and race.kart.position == race.track.spawn_pose.origin and race.timing.state == LapTiming.State.WAITING, "pause restart returns to grid with a fresh clock")
+	menus.show_page(menus.Page.PAUSE)
+	await process_frame
+	tap_pad(JOY_BUTTON_DPAD_UP)
+	tap_pad(JOY_BUTTON_A)
+	check(paused and menus.page == menus.Page.TITLE and menus.showroom.current, "Return to main menu restores the title camera")
+	race.timing.best_ms = 92235
+	tap_key(KEY_ENTER)
+	check(menus.race_day.best_text == "1:32.235" and menus.race_day.ghost_text == "Set a lap", "track log displays a historical PB without a replay")
+	tap_key(KEY_RIGHT)
+	tap_key(KEY_ENTER)
+	check(menus.page == menus.Page.TITLE, "Back button returns to the main menu")
+	race.timing.ghost_ms = 93509
+	tap_key(KEY_ENTER)
+	check(menus.race_day.ghost_text == "1:33.509", "track log distinguishes a slower recorded ghost from the best time")
+	tap_key(KEY_ESCAPE)
+	race.timing.ghost_ms = race.timing.best_ms
+	tap_key(KEY_ENTER)
+	check(menus.race_day.ghost_text == "Ready", "matching PB replay is ready")
+	tap_key(KEY_ESCAPE)
+	race.get_node("Ghost").enabled = false
+	tap_key(KEY_ENTER)
+	check(menus.race_day.ghost_text == "Off", "track log respects the driver's ghost toggle")
+	paused = false
+	race.queue_free()
+	await process_frame
+	if FileAccess.file_exists(prefix + ".cfg"):
+		DirAccess.remove_absolute(prefix + ".cfg")
+
 func test_driver_rig(kart: PlayerKart) -> void:
-	var arm := kart.model.find_child("Forearm",true,false) as MeshInstance3D
-	var glove := kart.model.find_child("Glove",true,false) as Node3D
+	var arms := kart.model.find_children("Forearm*", "MeshInstance3D", true, false)
+	var gloves := kart.model.find_children("Glove*", "MeshInstance3D", true, false)
+	var wheel := kart.model.find_child("SteeringWheel", true, false) as Node3D
 	var head := kart.model.find_child("Helmet",true,false) as Node3D
 	var front := kart.model.find_child("FrontPivotL",true,false) as Node3D
-	var aligned := true
+	var aligned := arms.size() == 2 and gloves.size() == 2
+	var gripping := wheel != null
+	# Sample between the authored poses as well as on their keyframes.
+	for i in 49:
+		kart.model.set_steer(lerpf(-0.42, 0.42, i / 48.0))
+		var grips := Vector2i.ZERO
+		for glove: Node3D in gloves:
+			var nearest := INF
+			for arm: MeshInstance3D in arms:
+				var wrist := arm.to_global(Vector3.UP * arm.get_aabb().end.y)
+				nearest = minf(nearest, wrist.distance_to(glove.global_position))
+			aligned = aligned and nearest < 0.01
+			if wheel:
+				var local := wheel.to_local(glove.global_position)
+				if local.distance_to(Vector3.LEFT * 0.143) < 0.006:
+					grips.x += 1
+				if local.distance_to(Vector3.RIGHT * 0.143) < 0.006:
+					grips.y += 1
+		gripping = gripping and grips == Vector2i.ONE
+	check(gripping, "one glove stays on each steering wheel grip throughout the turn")
 	var head_angles: Array[float] = []
 	for steer: float in [0.42,0.0,-0.42]:
 		kart.model.set_steer(steer)
-		var wrist := arm.to_global(Vector3.UP * arm.get_aabb().size.y * 0.5)
-		aligned = aligned and wrist.distance_to(glove.global_position) < 0.045
 		aligned = aligned and is_equal_approx(front.rotation.y,steer)
 		head_angles.append(head.rotation.y)
-	check(aligned,"imported driver's glove follows the forearm and front steering at both locks")
+	check(aligned,"both gloves stay connected to the forearms and the front wheels reach both locks")
 	check(head_angles[0] > 0.12 and absf(head_angles[1]) < 0.03 and head_angles[2] < -0.12,"driver looks into a turn and returns to centre")
 	kart.model.set_steer(0.0)
 

@@ -1,6 +1,6 @@
 # HMT Karting
 
-HMT Karting is a Godot 4.7.2 GDScript project. Press **F5** to drive the orange #42 at Larkhall. The current handoff and manual checks are in [ROADMAP.md](ROADMAP.md).
+HMT Karting is a Godot 4.8 GDScript project. Press **F5** and choose **Time Trial** to drive the orange #42 at Larkhall. The current handoff and manual checks are in [ROADMAP.md](ROADMAP.md).
 
 ## Project structure
 
@@ -10,7 +10,7 @@ HMT Karting is a Godot 4.7.2 GDScript project. Press **F5** to drive the orange 
 | `track/` | The hand-authored Larkhall centreline, kerbs, tyre walls, pits and paved-surface queries. The feature builder uses the aerial coordinates of the centreline. Tyre walls and buildings use physics layer 1. Four wheel probes read raised kerbs on layer 2 and road and banked verge geometry on layer 4. World units are metres. |
 | `camera/` | Fixed-heading orthographic follow camera, interpolation, speed look-ahead and reset snap. |
 | `race/` | The main scene and restart, ordered directional timing gates, fixed-step lap clock and per-layout personal best storage. |
-| `ui/` | Speed, surface, map and control hints. Read gameplay state here. |
+| `ui/` | Title, pause, settings, handling panel and driving HUD. Menu preferences use `user://settings.cfg`. |
 | `tests/` | Godot CLI checks, including a reference lap through the live gameplay input path. |
 
 ## Artwork
@@ -19,14 +19,14 @@ The Blender Python sources in `art/source/` generate the GLBs in `art/models/`. 
 
 ## Handling changes
 
-Use F3 or Xbox Menu for a paused trackside test. Saving writes the player's overrides to `user://handling.cfg`. The test runner uses a separate profile. Use the Inspector on `kart/club_setup.tres` to override handling parameters. Defaults and units are in `kart/kart_setup.gd`. Keep physical movement in the 60 Hz physics callback. Preserve analog trigger and stick strength. After a tuning change, try one consistent braking point and compare the entry and exit of the same hairpin. Record the input device and observation in the roadmap.
+Use F3 or Xbox Menu → Kart handling for a paused trackside test. Saving writes the player's overrides to `user://handling.cfg`. The test runner uses a separate profile. Use the Inspector on `kart/club_setup.tres` to override handling parameters. Defaults and units are in `kart/kart_setup.gd`. Keep physical movement in the 60 Hz physics callback. Preserve analog trigger and stick strength. After a tuning change, try one consistent braking point and compare the entry and exit of the same hairpin. Record the input device and observation in the roadmap.
 
 ## Validation
 
 Run from the project root in PowerShell. Import first on a fresh checkout to populate Godot's script class cache.
 
 ```powershell
-$godot = 'D:\Dev\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
+$godot = 'D:\Dev\Godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe'
 & $godot --headless --path . --import
 & $godot --headless --path . --fixed-fps 60 --quit-after 180
 & $godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd

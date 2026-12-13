@@ -6,9 +6,9 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mesh_tools import *
-from mathutils import Quaternion
 
 fresh()
+from driver import build_suit, build_driver
 orange = mat("Tangerine enamel","f66a17",0.13,0.36)
 red = mat("Burnt orange","b74421",0.13,0.39)
 ink = mat("Midnight spruce","203e42",0.1,0.46)
@@ -18,8 +18,6 @@ rubber = mat("Scuffed tread","33363b",0,0.83)
 steel = mat("Machined aluminium","acb8bb",0.60,0.36)
 dark = mat("Gunmetal","455158",0.50,0.48)
 brass = mat("Anodised gold","c89b4c",0.54,0.37)
-glass = mat("Smoked blue visor","183746",0.42,0.18)
-suit = mat("Petrol twill","294a50",0,0.86)
 
 def tubing(name,points,r,m):
     for a,b in zip(points,points[1:]):
@@ -113,18 +111,7 @@ ball("Seat",(0,-0.19,0.30),(0.247,0.30,0.116),black)
 seat=box("Seat back",(0,-0.376,0.42),(0.43,0.085,0.35),black,0.04)
 seat.rotation_euler.x=-0.20
 
-# Driver seated low with bent legs, ankle boots and a piped two-tone race suit.
-for s in [-1,1]:
-    rod("Thigh",(s*0.105,-0.15,0.37),(s*0.182,0.13,0.365),0.091,suit,12,0.078)
-    rod("Shin",(s*0.183,0.13,0.365),(s*0.157,0.37,0.235),0.076,suit,12,0.056)
-    ball("Boot",(s*0.157,0.405,0.247),(0.076,0.115,0.06),black)
-    rod("Boot piping",(s*0.205,0.32,0.25),(s*0.205,0.42,0.25),0.011,orange)
-torso=ball("Race suit",(0,-0.196,0.506),(0.228,0.148,0.268),suit,2)
-torso.rotation_euler.x=0.13
-for s in [-1,1]:
-    ball("Shoulder flash",(s*0.149,-0.18,0.652),(0.105,0.123,0.056),cream)
-rod("Zip",(0,-0.052,0.44),(0,-0.069,0.666),0.008,cream,6)
-rod("Collar",(0,-0.193,0.678),(0,-0.193,0.721),0.105,black,16)
+build_suit()
 rod("Steering column",(0,0.39,0.20),(0,0.148,0.526),0.016,steel)
 static=list(bpy.context.scene.objects)
 join(static,"Chassis")
@@ -167,33 +154,7 @@ for s,side in [(-1,"L"),(1,"R")]:
         wheel.parent=pivot
         wheel.location=(0,0,0)
 
-# Sculpt helmet shell, visor gasket, visor and a pair of crown stripes.
-before=set(bpy.context.scene.objects)
-head=Vector((0,-0.176,0.847))
-def helmet_point(yaw,pitch,pad=0):
-    a,b=math.radians(yaw),math.radians(pitch)
-    return head+Vector(((0.213+pad)*math.sin(a)*math.cos(b),
-                        (0.217+pad)*math.cos(a)*math.cos(b),(0.223+pad)*math.sin(b)))
-
-def patch(name, az0,az1,el0,el1,m,pad,n=16,h=4):
-    verts=[helmet_point(az0+(az1-az0)*i/n,el0+(el1-el0)*j/h,pad) for j in range(h+1) for i in range(n+1)]
-    faces=[(j*(n+1)+i,(j+1)*(n+1)+i,(j+1)*(n+1)+i+1,j*(n+1)+i+1) for j in range(h) for i in range(n)]
-    obj=mesh(name,verts,faces,m)
-    for face in obj.data.polygons:
-        face.use_smooth=True
-    return obj
-patch("Helmet shell",-180,180,-89,89,cream,0,40,20)
-patch("Lower helmet trim",-180,180,-46,-35,ink,0.002,36,2)
-for a in [-17,8,163,-172]:
-    patch("Tangerine crown band",a,a+10,12,89,orange,0.003,3,12)
-patch("Visor gasket",-85,85,-14,25,black,0.003,26,7)
-patch("Smoked visor",-80,80,-10,21,glass,0.007,26,6)
-patch("Visor reflection",-58,50,14,17,mat("Visor glint","678995",0.4,0.19),0.009,20,1)
-for s in [-1,1]:
-    rod("Visor pivot",(s*0.21,-0.155,0.855),(s*0.218,-0.155,0.855),0.026,dark,12)
-helmet=join(list(set(bpy.context.scene.objects)-before),"Helmet",head)
-
-# Sample hands, elbows, wheel and head together into a single glTF NLA clip.
+# The driver and steering wheel share a single animation.
 hub=Vector((0,0.148,0.526))
 wheel_tilt=math.radians(43)
 axis=Vector((0,-math.sin(wheel_tilt),math.cos(wheel_tilt)))
@@ -205,40 +166,7 @@ for angle in [0,math.pi,math.pi*1.53]:
     rod("Wheel spoke",hub,hub+radial*0.136,0.012,steel,8)
 stripe=ball("Twelve o'clock",hub+Vector((0,0.143*math.cos(wheel_tilt),0.143*math.sin(wheel_tilt))),(0.023,0.021,0.018),orange)
 steering=join(list(set(bpy.context.scene.objects)-before),"SteeringWheel",hub)
-steering.rotation_mode='QUATERNION'
-upper_length, lower_length = 0.209, 0.201
-arms=[]
-for s in [-1,1]:
-    shoulder=Vector((s*0.196,-0.153,0.627))
-    upper=rod("UpperSleeve",shoulder,shoulder+Vector((0,0,upper_length)),0.071,suit,12,0.058)
-    lower=rod("Forearm",shoulder,shoulder+Vector((0,0,lower_length)),0.057,cream,12,0.044)
-    glove=ball("Glove",hub,(0.049,0.06,0.048),red)
-    arms.append((s,shoulder,upper,lower,glove))
-def fit_segment(obj,a,b):
-    obj.location=(a+b)/2
-    obj.rotation_mode='QUATERNION'
-    obj.rotation_quaternion=(b-a).to_track_quat('Z','Y')
-for frame,turn in [(1,1.0),(7,0.5),(13,0.0),(19,-0.5),(25,-1.0)]:
-    rot=Quaternion(axis,turn*0.92)
-    steering.rotation_quaternion=rot
-    steering.keyframe_insert(data_path="rotation_quaternion",frame=frame)
-    helmet.rotation_euler=(0,turn*0.065,turn*0.20)
-    helmet.keyframe_insert(data_path="rotation_euler",frame=frame)
-    for s,shoulder,upper,lower,glove in arms:
-        hand=hub+rot@Vector((s*0.142,0,0))
-        reach=hand-shoulder
-        unit=reach.normalized()
-        bend=Vector((s*0.60,-0.12,-0.82))
-        bend=(bend-unit*bend.dot(unit)).normalized()
-        along=(upper_length**2-lower_length**2+reach.length_squared)/(2*reach.length)
-        elbow=shoulder+along*unit+math.sqrt(max(0,upper_length**2-along**2))*bend
-        fit_segment(upper,shoulder,elbow)
-        fit_segment(lower,elbow,hand)
-        glove.location=hand
-        for part in (upper,lower,glove):
-            part.keyframe_insert(data_path="location",frame=frame)
-            if part!=glove:
-                part.keyframe_insert(data_path="rotation_quaternion",frame=frame)
+build_driver(steering, hub, axis)
 for obj in bpy.context.scene.objects:
     data=obj.animation_data
     if data and data.action:

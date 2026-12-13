@@ -1,13 +1,13 @@
 # HMT Karting development roadmap
 
-**Milestone 4 is ready for driver testing.** Launch [HMT Karting.exe](<build/windows/HMT Karting.exe>) or press F5 in Godot and cross the chequered line in the racing direction to start your first flying lap. For the pits, stay left at the final bend, follow the gold line past the assembly boxes and rejoin on the start straight.
+**Milestone 5A is ready for review.** Press F5 in Godot 4.8. Choose **Time Trial** to review the Larkhall Track log, then **Start Time Trial**. Cross the chequered line forwards to start your first flying lap. For the pits, stay left at the final bend, follow the gold line past the assembly boxes and rejoin on the start straight.
 
 ## Play
 
 Open `project.godot` in Godot and press **F5**. Alternatively, run these lines from this folder in PowerShell. The first command imports a fresh checkout.
 
 ```powershell
-$godot = 'D:\Dev\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
+$godot = 'D:\Dev\Godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe'
 & $godot --headless --path . --import
 & $godot --path .
 ```
@@ -18,7 +18,9 @@ $godot = 'D:\Dev\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_c
 | Brake | S or ↓ | LT |
 | Steer | A/D or ←/→ | Left stick |
 | Return to the start | R | Y |
-| Open or close handling settings | F3 | Menu |
+| Show or hide ghost | G | X |
+| Pause or resume | Esc | Menu |
+| Open handling settings | F3 | Menu → Kart handling |
 
 ### Tune the kart
 
@@ -31,6 +33,7 @@ Open the panel before a corner to pause the drive. Use the mouse, arrow keys or 
 | Steering response | The kart turns in and straightens sooner. |
 | Lateral grip recovery | Sideways motion settles sooner after a correction. |
 | Cornering grip | The kart can hold a tighter line at the same speed. |
+| Oversteer | Abrupt steering past the grip limit makes the rear step out further. |
 
 ## 1. First drive — ready to play
 
@@ -83,4 +86,66 @@ Godot 4.7.2 passed 71 automated checks, including three consecutive timed laps. 
 - [x] Record and replay the fastest valid driven lap across sessions, including steering and the banked corner. Toggle the ghost with G or Xbox X.
 - [x] All 87 automated checks passed. A separate session loaded a 2:32.758 replay from an isolated record and rendered it beside the live kart. [Driving-camera preview](art/previews/pb-ghost.png)
 
-AI opponents and career progression follow the time-trial handoff.
+## 5. Menus and profiles
+
+### 5A — Driver review
+
+- [x] Launch into the [Race day menu](art/previews/title.png) with the HMT bear, live #42 camera, Time Trial, Settings and Quit Game.
+- [x] Open the [Larkhall Track log](art/previews/track-log.png) with the aerial view, course map, personal best and ghost status. Start a trial or go back with Esc or Xbox B.
+- [x] Pause the kart, timer and ghost together. Resume, restart at the grid, adjust handling, edit settings or return to the title.
+- [x] Save MPH or KM/H, window mode, 720p through 4K, graphics quality, shadows, camera zoom and VSync independently of driving and record files.
+- [x] Refine the [Bambino driver](art/previews/kart.png) with a fitted suit, shaped helmet, padded gloves and animated elbows. Inspect the [rear view](art/previews/engine.png) and both steering locks in Godot.
+- [x] Godot 4.8 passed the 180-frame launch check and 115 automated checks, including both hands at 49 steering positions, Track log navigation and ghost states. Keyboard and Xbox inputs were simulated. See the [settings screen](art/previews/settings.png) and [pause menu](art/previews/pause.png).
+- [ ] **Driver check.** Try navigating with the D-pad and A/B. Drive at 100% and 125% zoom, pause mid-lap and resume. Switch units, close and relaunch to check your preferences. Record keyboard and physical Xbox observations separately.
+
+### 5B and 5C — After 5A review
+
+- [ ] **5B** Save a driver name, number and helmet colours. Check the profile in the garage view and on the kart.
+- [ ] **5C** Select circuits and kart classes. Store records and ghosts per layout and class, preserving the original Larkhall Bambino history. Check controller sensitivity and deadzones.
+
+## 6. Race weekends
+
+- [ ] **6A** Follow one AI Bambino around Larkhall. Check braking points, line choice, turn-in and recovery with the shared kart physics.
+- [ ] **6B** Fill an eight-kart grid. Test close racing, passing, defending, kart contact and recovery.
+- [ ] **6C** Run individual races with starting lights, positions, results, penalties and three difficulty settings. Choose three, five or eight laps, defaulting to five.
+- [ ] **6D** Save between optional practice, two flying qualifying laps, two heats and a final. Qualifying sets the first grid, Heat 1 sets the second, and combined scores determine the final grid.
+- [ ] **6E** Review engine audio, tyre scrub, contact sounds and track ambience.
+
+## 7. Owner-driver garage
+
+- [ ] **7A** Inspect the owned kart, components and condition in a 3D garage.
+- [ ] **7B** Compare sealed Blue Tag and Green Tag Comer engines, tyres, servicing and class-legal setup choices. Use measured pace to calibrate performance, starting with equal nominal output.
+- [ ] **7C** Build a shared GBP wallet and garage for every mode. Budget for family funding, entry fees, sponsor goals and modest results bonuses. Test purchases and rewards across reloads.
+- [ ] **7D** Activate career finances with tyre wear, servicing and repairs from the first meeting. Keep solo practice free in owned karts. Allow skipping a round to recover funds. Restrict competitive setups to class rules.
+
+## 8. Crail, Fife
+
+- [ ] **8A** Review the driveable 875 m main circuit against the [East of Scotland Kart Club layout](https://www.eskc.net/track-information).
+- [ ] **8B** Review kerbs, barriers, paddock, pits and scenery.
+- [ ] **8C** Validate racing lines, complete AI weekends, independent timing and ghost playback.
+
+## 9. Scottish championship
+
+- [ ] **9A** Race a six-round season alternating between Larkhall and Crail with championship points and standings.
+- [ ] **9B** Carry competitors, sponsors, reputation, equipment, finances and awards across rounds and seasons.
+
+## 10–13. Kart classes
+
+Review each class separately with its own model, engine sound, power delivery, weight, handling, AI, equipment costs and records.
+
+- [ ] **10** Honda Cadet GX200.
+- [ ] **11** Rotax Micro MAX as a second Cadet pathway.
+- [ ] **12** Rotax Junior MAX.
+- [ ] **13** Rotax Senior MAX.
+
+## 14–20. Future releases
+
+- [ ] **14** Weather, wet tyres and changing grip.
+- [ ] **15** Boyndie and Golspie.
+- [ ] **16** Telemetry, sector comparisons and replays.
+- [ ] **17** Custom liveries, helmets, suits and sponsors.
+- [ ] **18** National championships and more British circuits.
+- [ ] **19** Local split-screen racing.
+- [ ] **20** Online multiplayer and leaderboards.
+
+At each checkpoint, run the Godot CLI suite, inspect the game in Godot and pause for driver feedback before starting the next chunk. Export a Windows build only on request.

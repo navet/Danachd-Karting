@@ -14,6 +14,7 @@ var map_origin := Vector2.ZERO
 var map_scale := 1.0
 var bold := FontVariation.new()
 var pad_active := false
+var use_mph := true
 
 func _ready() -> void:
 	bold.base_font = ThemeDB.fallback_font
@@ -55,6 +56,9 @@ func time_row(y: int, title: String, value: String, colour: Color) -> void:
 	label(Vector2(12, y), title, 13, MUTED)
 	draw_string(bold, Vector2(98, y), value, HORIZONTAL_ALIGNMENT_RIGHT, 116, 17, colour)
 
+func display_speed(mps: float) -> int:
+	return roundi(mps * (2.236936292 if use_mph else 3.6))
+
 func _draw() -> void:
 	if kart == null:
 		return
@@ -69,7 +73,7 @@ func _draw() -> void:
 
 	draw_set_transform(origin + Vector2(0, 64))
 	draw_rect(Rect2(0, 0, 226, 81), INK)
-	var current := "Cross start line"
+	var current := "Cross line"
 	if timing.state == LapTiming.State.RUNNING:
 		current = lap_time(roundi(timing.elapsed*1000))
 	elif timing.state == LapTiming.State.INVALID:
@@ -99,13 +103,13 @@ func _draw() -> void:
 
 	draw_set_transform(Vector2(margin, size.y - margin - 68))
 	draw_rect(Rect2(0, 0, 180, 68), INK)
-	label(Vector2(12, 44), "%03d" % roundi(kart.velocity.length() * 3.6), 38, PAPER, true)
-	label(Vector2(99, 30), "KM/H", 14, MUTED, true)
+	label(Vector2(12, 44), "%03d" % display_speed(kart.velocity.length()), 38, PAPER, true)
+	label(Vector2(99, 30), "MPH" if use_mph else "KM/H", 14, MUTED, true)
 	label(Vector2(100, 49), kart.surface_name, 11, ACCENT, true)
 	draw_rect(Rect2(12, 56, 156, 4), Color("#44595b"))
 	draw_rect(Rect2(12, 56, 156 * clampf(kart.velocity.length() / kart.setup.top_speed_mps, 0, 1), 4), ACCENT)
 
-	var controls := "LS   Steer     RT   Accelerate     LT   Brake     Y   Reset     Menu   Tune" if pad_active else "WASD / Arrows   Drive       R   Reset       F3   Tune"
+	var controls := "LS   Steer     RT   Accelerate     LT   Brake     Y   Reset     Menu   Pause" if pad_active else "WASD / Arrows   Drive       R   Reset       F3   Tune       Esc   Pause"
 	var width := ThemeDB.fallback_font.get_string_size(controls, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24
 	draw_set_transform(Vector2(size.x - margin - width, size.y - margin - 33))
 	draw_rect(Rect2(0, 0, width, 33), INK)

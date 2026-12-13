@@ -1,5 +1,7 @@
 extends PanelContainer
 
+signal closed
+
 # The controls map directly to the live kart resource and to the saved profile.
 const CONTROLS := {
 	"lift_off_mps2": ["Lift-off braking", "m/s²", 0.0, 12.0, 0.25],
@@ -88,19 +90,9 @@ func restore_defaults() -> void:
 	for key: String in CONTROLS:
 		set_slider(key, defaults.get(key))
 
-func _input(event: InputEvent) -> void:
-	if setup == null:
-		return
-	var key_toggle: bool = event is InputEventKey and event.keycode == KEY_F3 and event.pressed and not event.echo
-	var pad_toggle: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_START and event.pressed
-	if key_toggle or pad_toggle:
-		get_viewport().set_input_as_handled()
-		if visible:
-			close_panel()
-		else:
-			show()
-			get_tree().paused = true
-			sliders.lift_off_mps2.grab_focus()
+func open_panel() -> void:
+	show()
+	sliders.lift_off_mps2.grab_focus()
 
 func close_panel() -> void:
 	var profile := ConfigFile.new()
@@ -109,4 +101,4 @@ func close_panel() -> void:
 	if not profile_path.is_empty() and profile.save(profile_path) != OK:
 		push_warning("Could not save the local kart settings. They still apply to this drive.")
 	hide()
-	get_tree().paused = false
+	closed.emit()

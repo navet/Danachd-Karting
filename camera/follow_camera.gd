@@ -6,9 +6,12 @@ const OFFSET := Vector3(0, 33, 22)
 
 func _ready() -> void:
 	projection = PROJECTION_ORTHOGONAL
-	size = 31.0
+	set_zoom_percent(100)
 	current = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+func set_zoom_percent(percent: int) -> void:
+	size = 31.0 * 100.0 / clampi(percent, 75, 150)
 
 func snap() -> void:
 	focus = target.global_position

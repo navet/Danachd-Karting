@@ -5,12 +5,17 @@ func _initialize() -> void:
 
 func capture() -> void:
 	var race = load("res://race/first_drive.tscn").instantiate()
+	race.get_node("LapTiming").record_path = "user://art_capture_%d.cfg" % OS.get_process_id()
+	race.get_node("Overlay/HandlingPanel").profile_path = ""
 	root.add_child(race)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	race.add_child(camera)
 	var out := OS.get_cmdline_user_args()[0]
-	for shot in ["grid","hairpin","paddock","kart","engine"]:
+	var shots := ["grid","hairpin","paddock","kart","engine"]
+	if "--driver" in OS.get_cmdline_user_args():
+		shots = ["kart","engine","driver-left","driver-right","driver-top"]
+	for shot in shots:
 		var pixel := Vector2(573,558)
 		if shot == "hairpin":
 			pixel = Vector2(959,761)
@@ -25,7 +30,20 @@ func capture() -> void:
 		else:
 			camera.current = true
 			var focus: Vector3
-			if shot in ["kart","engine"]:
+			if shot.begins_with("driver-"):
+				focus = p + Vector3.UP*0.63
+				camera.size = 1.24
+				var view := Vector3(0, 1.0, -5.0)
+				var lock := 0.42
+				if shot == "driver-right":
+					view = Vector3(-4.0, 1.25, -2.0)
+					lock = -0.42
+				elif shot == "driver-top":
+					view = Vector3(0.2, 5, 1.5)
+				camera.global_position = focus + race.kart.basis*view
+				race.kart.set_physics_process(false)
+				race.kart.model.set_steer(lock)
+			elif shot in ["kart","engine"]:
 				focus = p + Vector3.UP*0.48
 				camera.size = 1.95
 				var offset := Vector3(3.3,1.8,-4.5) if shot == "kart" else Vector3(3.7,2.9,3.8)

@@ -1,0 +1,162 @@
+extends Control
+
+# The project scales a 1280 x 720 canvas to the game window. The showroom
+# camera frames the kart or circuit in the open part of this canvas.
+const CREST := preload("res://ui/hmt_crest.svg")
+const LIGHT_CREST := preload("res://ui/hmt_crest_light.svg")
+const NAVY := Color("#06283d")
+const ORANGE := Color("#fb4f14")
+const CREAM := Color("#f7f3ed")
+const PAPER := Color("#fffaf5")
+const PALE := Color("#bfd0d5")
+const TITLE_RECTS := [Rect2(53, 380, 347, 68), Rect2(53, 451, 347, 68), Rect2(53, 522, 347, 68)]
+const LOG_RECTS := [Rect2(858, 637, 374, 64), Rect2(48, 637, 122, 64), Rect2(188, 637, 145, 64)]
+
+var log_open := false
+var best_text := ""
+var ghost_text := ""
+var outline := PackedVector2Array()
+var selected := 0
+var heavy := system_face(["Arial Black", "Arial", "DejaVu Sans"], 900)
+var bold := system_face(["Segoe UI", "Arial", "DejaVu Sans"], 700)
+var regular := system_face(["Segoe UI", "Arial", "DejaVu Sans"], 400)
+
+func system_face(names: PackedStringArray, weight: int) -> Font:
+	var face := SystemFont.new()
+	face.font_weight = weight
+	face.font_names = names
+	return face if not face.get_rids().is_empty() else ThemeDB.fallback_font
+
+func prepare(race: Node3D, show_log: bool) -> void:
+	log_open = show_log
+	selected = 0
+	if log_open:
+		var timing: LapTiming = race.timing
+		best_text = race.hud.lap_time(timing.best_ms) if timing.best_ms else "No lap yet"
+		ghost_text = "Ready" if timing.ghost_ms else "Set a lap"
+		if not race.get_node("Ghost").enabled:
+			ghost_text = "Off"
+		elif timing.ghost_ms and timing.ghost_ms != timing.best_ms:
+			ghost_text = race.hud.lap_time(timing.ghost_ms)
+		if outline.is_empty():
+			var line: PackedVector2Array = race.track.line
+			var bounds := Rect2(line[0], Vector2.ZERO)
+			for point in line:
+				bounds = bounds.expand(point)
+			for point in line:
+				outline.append(Vector2(645, 494) + (point - bounds.get_center()) * 114.0 / bounds.size.x)
+			outline.append(outline[0])
+	queue_redraw()
+
+func face(base: Font, spacing: int, skew := 0.0) -> FontVariation:
+	var font := FontVariation.new()
+	font.base_font = base
+	font.spacing_glyph = spacing
+	font.variation_transform = Transform2D(Vector2(1, skew), Vector2.DOWN, Vector2.ZERO)
+	return font
+
+func place_button(button: Button, index: int) -> void:
+	var box: Rect2 = LOG_RECTS[index] if log_open else TITLE_RECTS[index]
+	var secondary := log_open and index != 0
+	button.position = box.position
+	button.size = box.size
+	if not log_open:
+		button.text = button.text.to_upper()
+	var blank := StyleBoxEmpty.new()
+	blank.content_margin_left = 0 if secondary else 30
+	for state in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		button.add_theme_stylebox_override(state, blank)
+	for suffix in ["", "_hover", "_focus", "_pressed", "_hover_pressed"]:
+		button.add_theme_color_override("font" + suffix + "_color", NAVY if secondary else PAPER)
+	button.focus_entered.connect(select_button.bind(index))
+	if not log_open:
+		button.focus_entered.connect(style_label.bind(button, true))
+		button.focus_exited.connect(style_label.bind(button, false))
+	add_child(button)
+	style_label(button, index == 0)
+
+func select_button(index: int) -> void:
+	selected = index
+	queue_redraw()
+
+func style_label(button: Button, primary: bool) -> void:
+	var font := face(heavy, -1, 0.15) if primary else face(bold, 1, 0.14)
+	var pixels := 28 if primary else 24
+	if log_open:
+		pixels = 23 if primary else 22
+		if not primary:
+			font = face(bold, 0)
+	button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", pixels)
+
+func text_at(x: float, y: float, value: String, px: int, tint: Color, font: Font, skew := 0.0, spacing := 0) -> void:
+	draw_set_transform_matrix(Transform2D(Vector2.RIGHT, Vector2(-skew, 1), Vector2(x, y)))
+	draw_string(face(font, spacing), Vector2.ZERO, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func fade(box: Rect2, a: Color, b: Color, vertical := false) -> void:
+	var corners := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+	draw_polygon(corners, PackedColorArray([a, a, b, b] if vertical else [a, b, b, a]))
+
+func arrow(tip: Vector2) -> void:
+	draw_line(tip - Vector2(25, 0), tip, PAPER, 3, true)
+	draw_polyline([tip - Vector2(10, 10), tip, tip - Vector2(10, -10)], PAPER, 3, true)
+
+func _draw() -> void:
+	if log_open:
+		draw_log()
+	else:
+		draw_title()
+
+func draw_title() -> void:
+	fade(Rect2(0, 0, 720, 720), Color("001829"), Color("00182900"))
+	fade(Rect2(0, 0, 568, 720), Color("001c33f0"), Color("001c3300"))
+	fade(Rect2(0, 532, 1280, 188), Color("031d3300"), Color("031d3388"), true)
+	draw_texture_rect(LIGHT_CREST, Rect2(58, 46, 144, 66), false)
+	text_at(218, 90, "HMT RACING", 18, PAPER, heavy, 0.16, 3)
+	text_at(51, 233, "HMT", 109, PAPER, heavy, 0.2, -7)
+	text_at(52, 311, "KARTING", 85, ORANGE, heavy, 0.2, -5)
+	var box: Rect2 = TITLE_RECTS[selected]
+	var cut := Vector2(15, 0)
+	draw_colored_polygon([box.position + cut, Vector2(box.end.x, box.position.y), box.end - cut, Vector2(box.position.x, box.end.y)], ORANGE)
+	arrow(Vector2(359, box.get_center().y))
+	draw_rect(Rect2(58, 630, 1164, 1), Color("ffffff66"))
+	text_at(58, 682, "LARKHALL", 21, PAPER, heavy, 0.12, 1)
+	text_at(233, 682, "TRACK A    /    %.2f KM" % (LarkhallTrack.LAP_METRES / 1000), 16, PAPER, bold, 0, 2)
+	text_at(1014, 682, "BAMBINO", 18, PAPER, bold, 0, 2)
+	text_at(1145, 683, "#42", 29, ORANGE, heavy, 0.15, -1)
+
+func draw_log() -> void:
+	# Leave a window onto the live track between the header and footer.
+	draw_rect(Rect2(0, 0, 1280, 110), CREAM)
+	draw_rect(Rect2(0, 110, 48, 484), CREAM)
+	draw_rect(Rect2(751, 110, 529, 484), CREAM)
+	draw_rect(Rect2(0, 594, 1280, 126), CREAM)
+	draw_rect(Rect2(48, 86, 1184, 3), NAVY)
+	draw_texture_rect(CREST, Rect2(48, 16, 121, 56), false)
+	text_at(186, 56, "HMT", 23, NAVY, heavy, 0.16, 2)
+	text_at(258, 56, "KARTING", 23, ORANGE, heavy, 0.16, 2)
+	text_at(1018, 55, "BAMBINO    /    #42", 18, NAVY, bold, 0, 2)
+	fade(Rect2(48, 378, 703, 216), Color("06283d00"), Color("041d30f8"), true)
+	text_at(83, 480, "SCOTLAND", 16, PAPER, bold, 0, 3)
+	text_at(79, 549, "Larkhall", 65, PAPER, heavy, 0, -4)
+	draw_polyline(outline, CREAM, 4, true)
+	draw_circle(outline[0], 6, ORANGE, true, -1, true)
+	draw_rect(Rect2(782, 110, 450, 484), NAVY)
+	text_at(819, 173, "TRACK LOG", 17, ORANGE, heavy, 0.15, 3)
+	text_at(819, 250, "Personal best", 23, PALE, bold)
+	text_at(814, 329, best_text, 76 if best_text.length() == 8 else 59, CREAM, bold, 0, -3)
+	draw_rect(Rect2(820, 365, 374, 1), Color("486174"))
+	detail(410, "Circuit", "Track A")
+	detail(464, "Length", "%.2f km" % (LarkhallTrack.LAP_METRES / 1000))
+	detail(518, "Ghost", ghost_text)
+	draw_rect(Rect2(48, 617, 1184, 2), NAVY)
+	draw_rect(LOG_RECTS[0], ORANGE if selected == 0 else NAVY)
+	arrow(Vector2(1201, 669))
+	if selected != 0:
+		var box: Rect2 = LOG_RECTS[selected]
+		draw_rect(Rect2(box.position.x, 696, box.size.x - 28, 5), ORANGE)
+
+func detail(y: float, label: String, value: String) -> void:
+	text_at(820, y, label, 21, PALE, regular)
+	draw_string(bold, Vector2(970, y), value, HORIZONTAL_ALIGNMENT_RIGHT, 224, 21, PAPER)

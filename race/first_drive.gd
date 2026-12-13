@@ -1,5 +1,8 @@
 extends Node3D
 
+@export var launch_menu := false
+@export var settings_path := ""
+
 @onready var track: LarkhallTrack = $Larkhall
 @onready var kart: PlayerKart = $Kart
 @onready var follow_camera = $Camera
@@ -14,6 +17,7 @@ func _ready() -> void:
 	hud.bind(kart, track, timing, $Ghost)
 	$Overlay/HandlingPanel.bind(kart.setup)
 	restart()
+	$Overlay/Menus.bind(self, settings_path, launch_menu)
 
 func _physics_process(_dt: float) -> void:
 	if Input.is_action_just_pressed("reset_kart"):
