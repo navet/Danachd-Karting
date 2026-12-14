@@ -8,13 +8,14 @@ Race the orange **#42 Bambino** against seven rivals at Larkhall, study an AI dr
 
 **Windows 64-bit** · [Download HMT Karting v0.2 Alpha](https://github.com/navet/Danachd-Karting/releases/download/v0.2/HMT.Karting.exe) · [Release notes](https://github.com/navet/Danachd-Karting/releases/tag/v0.2)
 
-Run the downloaded executable directly. The game data is included. To play from source, open [project.godot](project.godot) in **Godot 4.8** with the Forward+ renderer and press **F5**.
+Run the downloaded executable directly. The game data is included. **Race Weekend and the two-stroke audio are newer than v0.2.** To try them, open [project.godot](project.godot) in **Godot 4.8** with the Forward+ renderer and press **F5**.
 
 For a first race, choose **Single Race → Start race**. Hold **W**, **↑** or **RT** while the red lights fill. The kart launches on green.
 
 | From the [main menu](art/previews/title.png) | What to try |
 | --- | --- |
 | [Single Race](#single-race) | Start fifth in an eight-kart race. The default is five laps on Club difficulty. |
+| [Race Weekend](#race-weekend) | Qualify, race two heats and start the final from your earned grid position. |
 | [AI Practice](#ai-practice) | Follow the blue Bambino or switch to its camera to see the driver's inputs. |
 | [Time Trial](#time-trial) | Choose a layout and class, set a personal best and chase the saved ghost. |
 | [Driver garage](#driver-garage) | Change your name, number and helmet colours. |
@@ -29,7 +30,7 @@ For a first race, choose **Single Race → Start race**. Hold **W**, **↑** or 
 | Brake | S or ↓ | LT |
 | Steer | A / D or ← / → | Left stick |
 | Watch AI in practice or toggle the Time Trial ghost | G | X |
-| Recover in a race (+2 s) or reset in other modes | R | Y |
+| Recover in a race (+2 s), delete the current qualifying lap or reset in practice and Time Trial | R | Y |
 | [Pause](art/previews/pause.png) / resume | Esc | Menu |
 | Open kart handling | F3 | Menu → Kart handling |
 
@@ -48,6 +49,22 @@ On [Larkhall Track A](art/previews/paddock.png), seven AI drivers compete for sp
 | Across the line | Race results |
 | --- | --- |
 | ![The orange kart crossing the line in third place](art/previews/race-finish.png) | ![Results showing each driver's best lap, penalty and total time or current lap](art/previews/race-results.png) |
+
+## Race Weekend
+
+Select [Race Weekend](art/previews/weekend-setup.png) for a Larkhall meeting with eight Bambinos. Choose **3, 5 or 8 laps** for each heat and the final. The default is five laps on Club difficulty.
+
+1. **Free practice** is optional. Follow the blue kart, then choose **Pause → End practice** when you are ready.
+2. **Qualifying** gives you a run-up and two flying laps in clear air. Your fastest valid lap sets the Heat 1 grid. A recovery during a timed lap deletes that attempt. With no valid time you start behind the timed drivers. If you finish early, the [live camera](art/previews/qualifying-live.png) follows the remaining qualifiers.
+3. **Heat 1** sets the starting order for Heat 2. The same two-second recovery penalty applies as in Single Race.
+4. **Heat 2** completes the final grid. Add your finishing positions from both heats. The lowest total starts first, with qualifying order breaking ties.
+5. **The final** decides the weekend result.
+
+| Two flying laps | Final grid |
+| --- | --- |
+| ![Qualifying lap two with live best times](art/previews/qualifying-drive.png) | ![Final starting order with both heats and combined points](art/previews/standings-2.png) |
+
+Choose **Weekend standings** after a session to see the next grid. Reopen **Race Weekend** after quitting to resume. One meeting is saved in `user://settings_weekend.cfg`. Leaving mid-session takes you back to the start of that session. Starting a session in **New weekend** replaces the saved meeting.
 
 ## AI Practice
 
@@ -87,6 +104,8 @@ Select **Name** and type up to 16 characters, then press Enter. On Xbox, use D-p
 
 ## Settings and handling
 
+**Settings → Engine volume** controls the two-stroke mix from Off to 100% and defaults to 70%. The kart you follow is loudest. Nearby engines fade with distance. The four synthesised loops cover idle, acceleration, full power and lift-off. The Honda Cadet preview currently shares this sound.
+
 Open [Settings](art/previews/settings.png) from the title, Track log or pause menu. Switch between **MPH** and **KM/H**, adjust camera zoom from 75% to 150%, or change graphics quality, shadows, resolution, fullscreen and VSync. MPH is the default. Use a standalone game window to test display changes. Fullscreen uses the desktop display mode and scales 3D rendering to the chosen resolution.
 
 | Controller calibration | Kart handling |
@@ -103,7 +122,7 @@ Open [Settings](art/previews/settings.png) from the title, Track log or pause me
 | --- | --- |
 | ![Front view of the orange Bambino and driver](art/previews/kart.png) | ![Rear view of the exposed engine, axle and chassis](art/previews/engine.png) |
 
-See the [roadmap and playtest checklist](ROADMAP.md) for milestones 6B and 6C. The next planned step is a saved race weekend with qualifying, heats and a final. [AGENTS.md](AGENTS.md) covers the project structure, Blender asset pipeline and Godot CLI tests.
+See the [roadmap and playtest checklist](ROADMAP.md) for milestone 6D. [AGENTS.md](AGENTS.md) covers the project structure, Blender asset pipeline and Godot CLI tests. Rebuild the engine loops with `python art/source/build_engine_audio.py` and reimport in Godot.
 
 Game settings, driver details and handling overrides are stored in `user://settings.cfg`, `user://settings_driver.cfg` and `user://handling.cfg`. The original Track A Bambino record and replay share `user://larkhall_track_a_pb.cfg`. Other layout and class combinations use separate files.
 
@@ -115,7 +134,7 @@ Run this in PowerShell from the project root after importing the project. Use a 
 ```powershell
 $godot = 'D:\Dev\Godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe'
 $out = (Resolve-Path 'art/previews').Path
-foreach ($script in 'capture', 'capture_menus', 'capture_practice', 'capture_race', 'capture_trial') {
+foreach ($script in 'capture', 'capture_menus', 'capture_practice', 'capture_race', 'capture_trial', 'capture_weekend') {
     & $godot --path . --fixed-fps 60 --script "res://art/source/$script.gd" -- $out
     if ($LASTEXITCODE -ne 0) { throw "Screenshot capture failed in $script" }
 }

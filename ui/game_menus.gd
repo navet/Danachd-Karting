@@ -1,6 +1,7 @@
 extends Control
 
-enum Page { DRIVE, TITLE, TRACK_LOG, PAUSE, SETTINGS, HANDLING, GARAGE, CONTROLLER, RACE_SETUP, RESULTS }
+enum Page { DRIVE, TITLE, TRACK_LOG, PAUSE, SETTINGS, HANDLING, GARAGE, CONTROLLER, RACE_SETUP, RESULTS, MEETING_SETUP, WEEKEND }
+const WeekendView = preload("res://ui/weekend_view.gd")
 const Sprint = preload("res://race/sprint.gd")
 var length_index := 1
 var level := 1
@@ -86,6 +87,7 @@ func frame_showroom(focus: Vector3, offset: Vector3, height: float, at: Vector2)
 func open_title() -> void:
 	race.end_sprint()
 	race.end_practice()
+	race.in_weekend = false
 	race.restart()
 	# Stage the kart by the first striped kerb while the simulation is paused.
 	var track: LarkhallTrack = race.track
@@ -110,7 +112,32 @@ func start_race() -> void:
 	start_trial()
 
 func show_results() -> void:
+	if race.in_weekend:
+		race.weekend.record(race.sprint)
 	show_page(Page.RESULTS)
+
+func weekend_menu() -> void:
+	if race.in_weekend:
+		open_title()
+	show_page(Page.WEEKEND if race.weekend.started else Page.MEETING_SETUP)
+
+func leave_weekend() -> void:
+	if page == Page.MEETING_SETUP and race.weekend.started:
+		show_page(Page.WEEKEND)
+	else:
+		show_page(Page.TITLE)
+		rows[3].grab_focus()
+
+func enter_weekend(practice: bool = false) -> void:
+	if page == Page.MEETING_SETUP:
+		race.weekend.start(Sprint.LENGTHS[length_index], level)
+	elif race.weekend.save_failed:
+		race.weekend.save()
+	race.in_weekend = true
+	if practice:
+		start_practice()
+	else:
+		start_race()
 
 func race_setup() -> void:
 	if race.sprint:
@@ -148,7 +175,7 @@ func open_settings() -> void:
 
 func leave_settings() -> void:
 	show_page(settings_parent)
-	var settings_row := { Page.TITLE: 3, Page.TRACK_LOG: 2, Page.PAUSE: 3 }
+	var settings_row := { Page.TITLE: 4, Page.TRACK_LOG: 2, Page.PAUSE: 3 }
 	rows[settings_row[settings_parent]].grab_focus()
 
 func open_handling() -> void:
@@ -177,19 +204,42 @@ func show_page(next: Page) -> void:
 			add_button("Time Trial", show_page.bind(Page.TRACK_LOG))
 			add_button("AI Practice", start_practice)
 			add_button("Single Race", race_setup)
+			add_button("Race Weekend", weekend_menu)
 			add_button("Settings", open_settings)
 			add_button("Driver garage", show_page.bind(Page.GARAGE))
 			add_button("Quit Game", get_tree().quit)
-		Page.RACE_SETUP:
-			add_button("Start race", start_race)
+		Page.WEEKEND:
+			if race.weekend.orders.size() < 4:
+				add_button("Start " + race.weekend.next_session(), enter_weekend)
+			if race.weekend.orders.is_empty():
+				add_button("Free practice", enter_weekend.bind(true))
+			if race.weekend.save_failed:
+				add_button("Retry save", retry_weekend_save)
+			add_button("New weekend", show_page.bind(Page.MEETING_SETUP))
+			add_button("Main menu", leave_weekend)
+		Page.RACE_SETUP, Page.MEETING_SETUP:
+			var weekend := page == Page.MEETING_SETUP
+			if weekend:
+				add_button("Start qualifying", enter_weekend)
+			else:
+				add_button("Start race", start_race)
 			for key: String in ["laps", "level"]:
 				var button := add_button("", change_race.bind(key, 1))
 				button.gui_input.connect(field_input.bind(button, key))
-			add_button("Back", leave_setup)
+			if weekend:
+				add_button("Free practice", enter_weekend.bind(true))
+				add_button("Back", leave_weekend)
+			else:
+				add_button("Back", leave_setup)
 			change_race("laps", 0)
 		Page.RESULTS:
-			add_button("Race again", start_trial)
-			add_button("Race setup", race_setup)
+			if race.in_weekend:
+				add_button("Weekend standings", weekend_menu)
+				if race.weekend.save_failed:
+					add_button("Retry save", retry_weekend_save)
+			else:
+				add_button("Race again", start_trial)
+				add_button("Race setup", race_setup)
 			add_button("Main menu", open_title)
 		Page.GARAGE:
 			editor.open(race.driver)
@@ -218,6 +268,8 @@ func show_page(next: Page) -> void:
 			add_button("Restart", start_trial)
 			add_button("Kart handling", open_handling)
 			add_button("Settings", open_settings)
+			if race.in_weekend:
+				add_button("End practice" if race.practice else "Leave session", weekend_menu)
 			add_button("Return to main menu", open_title)
 		Page.SETTINGS:
 			for key: String in GameSettings.OPTIONS:
@@ -244,16 +296,20 @@ func show_page(next: Page) -> void:
 	rows[0].grab_focus()
 	layout()
 
+func retry_weekend_save() -> void:
+	race.weekend.save()
+	show_page(page)
+
 func layout() -> void:
 	queue_redraw()
 	if race_day.visible:
 		return
 	menu_width = 510.0 if page in [Page.SETTINGS, Page.CONTROLLER] else 430.0
 	column.position = Vector2(54, 164 if page in [Page.SETTINGS, Page.CONTROLLER] else 268)
-	if page == Page.RESULTS:
+	if page in [Page.RESULTS, Page.WEEKEND]:
 		menu_width = 414
-		column.position = Vector2(925, 370)
-	elif page == Page.RACE_SETUP:
+		column.position = Vector2(925, 334 if page == Page.WEEKEND else 370)
+	elif page in [Page.RACE_SETUP, Page.MEETING_SETUP]:
 		menu_width = 530
 		column.position.y = 239
 	elif page == Page.GARAGE:
@@ -316,7 +372,7 @@ func edit_field(key: String, direction: int) -> void:
 
 func field_input(event: InputEvent, button: Button, key: String) -> void:
 	var change := change_trial if page == Page.TRACK_LOG else edit_field
-	if page == Page.RACE_SETUP:
+	if page in [Page.RACE_SETUP, Page.MEETING_SETUP]:
 		change = change_race
 	if event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
 		button.accept_event()
@@ -348,7 +404,7 @@ func leave_garage(save: bool) -> void:
 	else:
 		race.kart.model.apply_driver(race.driver)
 	show_page(Page.TITLE)
-	rows[4].grab_focus()
+	rows[5].grab_focus()
 
 func style(color: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -371,12 +427,12 @@ func add_button(title: String, action: Callable) -> Button:
 		rows.append(button)
 		return button
 	var compact := page in [Page.SETTINGS, Page.CONTROLLER]
-	button.custom_minimum_size.y = 45 if compact else 55
+	button.custom_minimum_size.y = 40 if page == Page.SETTINGS else (45 if compact else 55)
 	button.add_theme_font_override("font", bold)
 	button.add_theme_font_size_override("font_size", 18 if compact else 21)
 	for state in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
 		var active: bool = state in ["focus", "pressed", "hover_pressed"]
-		var background := Color("143e56") if page in [Page.GARAGE, Page.RACE_SETUP, Page.RESULTS] else PANEL
+		var background := Color("143e56") if page in [Page.GARAGE, Page.RACE_SETUP, Page.RESULTS, Page.WEEKEND, Page.MEETING_SETUP] else PANEL
 		button.add_theme_stylebox_override(state, style(ORANGE if active else background))
 		if active:
 			button.add_theme_color_override("font_"+state+"_color", INK)
@@ -480,6 +536,8 @@ func _input(event: InputEvent) -> void:
 			show_page(Page.TITLE)
 		Page.RACE_SETUP:
 			leave_setup()
+		Page.MEETING_SETUP, Page.WEEKEND:
+			leave_weekend()
 		Page.RESULTS:
 			open_title()
 		Page.GARAGE:
@@ -501,10 +559,15 @@ func _draw() -> void:
 	if page == Page.RESULTS:
 		draw_results()
 		return
-	if page in [Page.GARAGE, Page.RACE_SETUP]:
+	if page == Page.WEEKEND:
+		WeekendView.standings(self, race.weekend)
+		return
+	if page in [Page.GARAGE, Page.RACE_SETUP, Page.MEETING_SETUP]:
 		draw_rect(Rect2(0, 0, 530, 720), race_day.NAVY)
 		draw_rect(Rect2(530, 0, 6, 720), race_day.ORANGE)
-		if page == Page.RACE_SETUP:
+		if page == Page.MEETING_SETUP:
+			WeekendView.briefing(self, race.weekend)
+		elif page == Page.RACE_SETUP:
 			draw_briefing()
 		else:
 			race_day_header()
@@ -519,7 +582,9 @@ func _draw() -> void:
 	if page == Page.PAUSE:
 		var mode: String = "AI PRACTICE" if race.practice else race.trial.layout_name().to_upper()
 		if race.sprint:
-			mode = "SINGLE RACE"
+			mode = race.sprint.session_name.to_upper()
+		elif race.in_weekend:
+			mode = "FREE PRACTICE"
 		word(Vector2(54,center-188),"LARKHALL   /   " + mode,16,ORANGE)
 		word(Vector2(51,center-123),"Paused",54,PAPER,logo)
 	elif page in [Page.SETTINGS, Page.CONTROLLER]:
@@ -552,8 +617,8 @@ func draw_results() -> void:
 	draw_rect(Rect2(875, 0, 405, 720), navy)
 	draw_rect(Rect2(875, 0, 6, 720), race_day.ORANGE)
 	word(Vector2(46, 67), "LARKHALL    /    TRACK A    /    BAMBINO", 18, navy)
-	word(Vector2(42, 136), "Race results", 52, navy, logo)
-	for heading in [[64, "POS"], [131, "KART"], [220, "DRIVER"], [428, "BEST LAP"], [573, "PENALTY"], [704, "TOTAL"]]:
+	word(Vector2(42, 136), grid.session_name if race.in_weekend else "Race results", 52, navy, logo)
+	for heading in [[64, "POS"], [131, "KART"], [220, "DRIVER"], [428, "BEST LAP"], [573, "LAP 1" if grid.qualifying else "PENALTY"], [704, "LAP 2" if grid.qualifying else "TOTAL"]]:
 		word(Vector2(heading[0], 190), heading[1], 15, navy)
 	for i in grid.standings.size():
 		var entry = grid.standings[i]
@@ -567,10 +632,20 @@ func draw_results() -> void:
 		draw_string(bold, Vector2(220, y+33), entry.driver_name, HORIZONTAL_ALIGNMENT_LEFT, 196, 18, tint)
 		var best: String = race.hud.lap_time(entry.clock.best_ms) if entry.clock.best_ms else "—"
 		word(Vector2(428, y+33), best, 18, tint)
+		if grid.qualifying:
+			for lap in 2:
+				var ms: int = entry.attempts[lap]
+				word(Vector2(573+131*lap, y+33), race.hud.lap_time(ms) if ms else "Deleted", 18, tint)
+			continue
 		word(Vector2(573, y+33), "+%d s" % entry.penalty if entry.penalty else "—", 18, tint)
 		var result: String = race.hud.lap_time(roundi(entry.adjusted()*1000)) if entry.finished else "On lap %d" % (entry.clock.completed+1)
 		word(Vector2(704, y+33), result, 18, tint)
-	word(Vector2(46, 678), "Totals include penalties. Karts still racing are ranked by distance.", 16, navy)
+	var note := "Totals include penalties. Karts still racing are ranked by distance."
+	if grid.qualifying:
+		note = "Best valid lap sets the Heat 1 grid. Drivers without a time start at the back."
+	word(Vector2(46, 678), note, 16, navy)
+	if race.in_weekend:
+		WeekendView.save_status(self, race.weekend)
 	draw_texture_rect(race_day.LIGHT_CREST, Rect2(925, 57, 155, 72), false)
 	word(Vector2(925, 202), "%d LAPS    /    %s" % [grid.laps, Sprint.DIFFICULTIES[grid.difficulty].to_upper()], 18, ORANGE)
 	word(Vector2(919, 305), "P%d" % (grid.standings.find(grid.player)+1), 94, PAPER, logo)

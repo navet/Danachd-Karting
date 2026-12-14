@@ -10,6 +10,7 @@ const OPTIONS := {
 	"shadows": ["Shadows", ["Off", "Low", "High"], 2],
 	"zoom": ["Camera zoom", ["75%", "80%", "85%", "90%", "95%", "100%", "105%", "110%", "115%", "120%", "125%", "130%", "135%", "140%", "145%", "150%"], 5],
 	"vsync": ["VSync", ["Off", "On"], 1],
+	"engine": ["Engine volume", ["Off", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"], 7],
 	"sensitivity": ["Stick sensitivity", ["50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%"], 5],
 	"stick_zone": ["Stick deadzone", ["0%", "5%", "10%", "15%", "20%", "25%", "30%"], 3],
 	"trigger_zone": ["Trigger deadzone", ["0%", "2%", "4%", "6%", "8%", "10%", "12%", "14%", "16%", "18%", "20%"], 2],
@@ -41,7 +42,7 @@ func _init(profile: String) -> void:
 func change(key: String, direction: int) -> void:
 	var count: int = OPTIONS[key][1].size()
 	var next: int = values[key] + direction
-	values[key] = clampi(next, 0, count-1) if key == "zoom" or key in CONTROLLER else posmod(next, count)
+	values[key] = clampi(next, 0, count-1) if key in ["zoom", "engine"] or key in CONTROLLER else posmod(next, count)
 	save()
 
 func save() -> void:
@@ -63,6 +64,9 @@ func save() -> void:
 		push_warning("Settings could not be saved: %s" % error_string(result))
 
 func apply_to_race(race: Node) -> void:
+	race.kart.engine_volume = values.engine * 0.1
+	if race.practice:
+		race.practice.rival.engine_volume = race.kart.engine_volume
 	race.kart.stick_sensitivity = (50 + 10 * values.sensitivity) / 100.0
 	for action in ["steer_left", "steer_right"]:
 		InputMap.action_set_deadzone(action, values.stick_zone * 0.05)

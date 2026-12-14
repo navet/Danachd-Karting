@@ -75,6 +75,8 @@ func _draw() -> void:
 		active_clock = practice.rival_clock if watching else practice.player_clock
 	elif sprint:
 		active_clock = sprint.player.clock
+		if sprint.live_driver:
+			vehicle = sprint.live_driver.body
 	var origin := Vector2(margin, margin)
 	draw_set_transform(origin)
 	if sprint:
@@ -90,6 +92,8 @@ func _draw() -> void:
 		current = "Lap invalid"
 	if sprint and sprint.player.finished:
 		current = "Finished"
+	elif sprint and sprint.qualifying and sprint.player.void_lap:
+		current = "Deleted"
 	time_row(21, "Current lap", current, RIVAL if watching else ACCENT)
 	time_row(47, "Last lap", lap_time(active_clock.last_ms) if active_clock.last_ms > 0 else "—", PAPER)
 	time_row(72, "Session best" if practice or sprint else "Personal best", lap_time(active_clock.best_ms) if active_clock.best_ms > 0 else "—", PAPER)
@@ -118,10 +122,13 @@ func draw_race() -> void:
 	draw_rect(Rect2(0, 0, 90, 59), ACCENT)
 	label(Vector2(10, 40), "P%d" % place, 30, INK, true)
 	label(Vector2(60, 40), "/8", 17, INK, true)
-	label(Vector2(104, 21), "LARKHALL", 13, MUTED, true)
+	label(Vector2(104, 21), "LARKHALL" if sprint.session_name == "Single Race" else sprint.session_name.to_upper(), 13, MUTED, true)
 	label(Vector2(104, 48), "LAP  %d/%d" % [mini(mine.clock.completed+1, sprint.laps), sprint.laps], 21, PAPER, true)
 	draw_rect(Rect2(0, 150, 226, 236), INK)
-	time_row(171, "Race time", lap_time(roundi((mine.finish_time if mine.finished else sprint.elapsed)*1000)), PAPER)
+	if sprint.qualifying:
+		time_row(171, "Qualifying", "Best lap", PAPER)
+	else:
+		time_row(171, "Race time", lap_time(roundi((mine.finish_time if mine.finished else sprint.elapsed)*1000)), PAPER)
 	for i in sprint.standings.size():
 		var entry = sprint.standings[i]
 		var y: int = 199 + 25*i
@@ -131,7 +138,10 @@ func draw_race() -> void:
 		label(Vector2(11, y), str(i+1), 14, MUTED, true)
 		label(Vector2(43, y), str(entry.number), 14, PAPER, true)
 		label(Vector2(73, y), "YOU" if entry == mine else entry.driver_name, 14, ACCENT if entry == mine else PAPER, true)
-		if entry.penalty:
+		if sprint.qualifying:
+			var ms: int = entry.clock.best_ms
+			draw_string(bold, Vector2(152, y), lap_time(ms) if ms else "—", HORIZONTAL_ALIGNMENT_RIGHT, 68, 12, PAPER)
+		elif entry.penalty:
 			label(Vector2(184, y), "+%ds" % entry.penalty, 13, ACCENT)
 		elif entry.finished:
 			label(Vector2(187, y), "FIN", 12, MUTED)
@@ -145,6 +155,8 @@ func draw_race() -> void:
 	elif sprint.notice_time > 0 or mine.finished:
 		draw_rect(Rect2(0, 0, 308, 48), INK)
 		var message: String = "FINISH    /    P%d" % place if mine.finished else sprint.notice
+		if sprint.qualifying and mine.finished:
+			message = sprint.notice
 		draw_string(bold, Vector2(0, 32), message, HORIZONTAL_ALIGNMENT_CENTER, 308, 22, PAPER)
 
 func draw_instruments(margin: float, vehicle: PlayerKart, watching: bool) -> void:
@@ -152,11 +164,14 @@ func draw_instruments(margin: float, vehicle: PlayerKart, watching: bool) -> voi
 	draw_rect(Rect2(0, 0, 150, 146), INK)
 	draw_polyline(pit_outline, Color("#d7aa70"), 1.5, true)
 	draw_polyline(outline, MUTED, 2.5, true)
-	if sprint:
+	if sprint and not sprint.qualifying:
 		for entry in sprint.field:
 			if entry != sprint.player and not entry.finished:
 				map_kart(entry.body, entry.colour)
-	map_kart(kart, ACCENT)
+	if sprint and sprint.live_driver:
+		map_kart(vehicle, sprint.live_driver.colour)
+	else:
+		map_kart(kart, ACCENT)
 	if practice:
 		map_kart(practice.rival, RIVAL)
 	label(Vector2(8, 139), "1.14 KM", 10, PAPER, true)
@@ -171,7 +186,9 @@ func draw_instruments(margin: float, vehicle: PlayerKart, watching: bool) -> voi
 
 	var controls := "LS   Steer     RT   Accelerate     LT   Brake     Y   Reset     Menu   Pause" if pad_active else "WASD / Arrows   Drive       R   Reset       F3   Tune       Esc   Pause"
 	if sprint:
-		controls = controls.replace("Reset", "Recover (+2s)")
+		controls = controls.replace("Reset", "Recover (lap deleted)" if sprint.qualifying else "Recover (+2s)")
+		if sprint.player.finished:
+			controls = "Menu   Pause" if pad_active else "Esc   Pause"
 	if practice:
 		var switch := "X" if pad_active else "G"
 		if watching:

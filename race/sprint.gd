@@ -18,6 +18,8 @@ var notice := ""
 var notice_time := 0.0
 var bridge: Vector3
 var straight: Vector3
+var session_name := "Single Race"
+var live_driver: Entry
 
 func begin(session: Node3D, length: int, level: int) -> void:
 	laps = length
@@ -29,11 +31,14 @@ func begin(session: Node3D, length: int, level: int) -> void:
 	race.hud.sprint = self
 
 func restart() -> void:
+	live_driver = null
+	race.follow_camera.target = race.kart
 	for entry in field:
 		if entry.finished:
 			entry.body.controller = entry.pilot.drive if entry.pilot else Callable()
 	stage()
 	standings.assign(field)
+	standings.sort_custom(ahead)
 	countdown = LIGHTS_OUT
 	elapsed = 0
 	complete = false
@@ -60,12 +65,41 @@ func _physics_process(dt: float) -> void:
 			entry.body.hide()
 	standings.sort_custom(ahead)
 	if player.finished:
+		if qualifying:
+			# Every rival gets its second full attempt, even if the player is faster.
+			if watch_qualifying():
+				return
+			complete = true
+			classified.emit()
+			return
 		# Keep the line open through any penalty that could change the player's place.
 		var all_home: bool = standings.back().finished
 		var delay := 1.0 if all_home else maxf(4.0, player.penalty)
 		if elapsed >= player.finish_time + delay:
 			complete = true
 			classified.emit()
+
+func watch_qualifying() -> bool:
+	# Follow the next finisher instead of leaving the camera on an empty stripe.
+	var next: Entry
+	for entry in field:
+		if not entry.finished and (not next or entry.progress > next.progress):
+			next = entry
+	if not next:
+		return false
+	if player.body.visible:
+		notice = "Qualifying complete"
+	elif not live_driver or live_driver.finished:
+		if live_driver:
+			live_driver.body.hide()
+		live_driver = next
+		live_driver.body.show()
+		race.follow_camera.target = live_driver.body
+		race.follow_camera.snap()
+		notice = "LIVE    /    #%d  %s" % [next.number, next.driver_name]
+	if live_driver:
+		live_driver.body.engine_volume = race.kart.engine_volume
+	return true
 
 func score(entry: Entry, dt: float) -> void:
 	var clock := entry.clock
@@ -74,6 +108,8 @@ func score(entry: Entry, dt: float) -> void:
 	var crossed := clock.state == LapTiming.State.RUNNING
 	var gate := clock.last_gate
 	var lap_elapsed := clock.elapsed
+	var previous_laps := clock.completed
+	var previous_best := clock.best_ms
 	clock.advance(point, dt)
 	# A trial may start fresh at the stripe after a shortcut. In a race
 	# only a crossing after the final gate may start the next lap.
@@ -89,16 +125,25 @@ func score(entry: Entry, dt: float) -> void:
 		# The first crossing starts lap one. A driver who misses the stripe
 		# cannot gain places by driving around it or reversing off the grid.
 		entry.progress = wrapf(entry.station, -n*0.5, n*0.5)
-		if entry.progress > 1.0 or entry.progress < -15 or absf(entry.side) > 5.0:
+		if entry.progress > 1.0 or entry.progress < (-23 if qualifying else -15) or absf(entry.side) > 5.0:
 			recover(entry, "Missed start")
 		return
 	# Unwrap the station near the finish using the last validated gate.
 	var partial := clock.last_gate + wrapf(entry.station-clock.last_gate, -n*0.5, n*0.5)
 	entry.progress = clock.completed*n + clampf(partial, 0, n)
+	if qualifying and clock.completed > previous_laps:
+		if entry.void_lap:
+			clock.best_ms = previous_best
+			clock.last_ms = 0
+		entry.attempts.append(clock.last_ms)
+		entry.void_lap = false
 	if crossed and clock.completed == laps:
 		entry.finish_time = elapsed-clock.elapsed
 		entry.finished = true
 		entry.progress = laps*n
+		if qualifying and entry != player:
+			entry.body.held_on_grid = true
+			return
 		# Clear the stripe under power. Retire from view under the timing bridge.
 		entry.body.controller = run_out.bind(entry.body)
 
@@ -111,7 +156,7 @@ func recover(entry: Entry, reason: String) -> void:
 		return
 	var clock := entry.clock
 	var waiting := clock.state == LapTiming.State.WAITING
-	var index: int = race.track.line.size()-2-entry.slot if waiting else clock.last_gate
+	var index: int = start_station(entry) if waiting else clock.last_gate
 	var destination := pose(index, 0.0)
 	for side: float in [0.0, 1.95, -1.95]:
 		var candidate := pose(index, side)
@@ -121,21 +166,32 @@ func recover(entry: Entry, reason: String) -> void:
 	entry.body.place_at(destination)
 	entry.station = index
 	entry.locate()
-	entry.protection = 1.5
+	entry.protection = 0.0 if qualifying else 1.5
 	entry.stranded = false
-	entry.penalty += RECOVERY_SECONDS
+	if qualifying:
+		entry.void_lap = not waiting
+	else:
+		entry.penalty += RECOVERY_SECONDS
 	clock.previous = Vector2(destination.origin.x, destination.origin.z)
 	if not waiting:
 		clock.state = LapTiming.State.RUNNING
-	entry.progress = -2-entry.slot if waiting else clock.completed*race.track.line.size()+index
+	entry.progress = index-race.track.line.size() if waiting else clock.completed*race.track.line.size()+index
 	if entry.pilot:
 		entry.pilot.grid_start(index, entry.side, 0.0)
+		if qualifying:
+			entry.pilot.lane_weight = 0
 	if entry == player:
 		race.follow_camera.snap()
 		notice = "%s   +%d s" % [reason, RECOVERY_SECONDS]
+		if qualifying:
+			notice = "Restart run-up" if waiting else "Lap deleted"
 		notice_time = 2.5
 
 func ahead(a: Entry, b: Entry) -> bool:
+	if qualifying:
+		if a.clock.best_ms != b.clock.best_ms:
+			return b.clock.best_ms == 0 or (a.clock.best_ms > 0 and a.clock.best_ms < b.clock.best_ms)
+		return a.slot < b.slot
 	if a.finished != b.finished:
 		return a.finished
 	if a.finished:
@@ -148,6 +204,7 @@ func ahead(a: Entry, b: Entry) -> bool:
 	return a.slot < b.slot
 
 func finish() -> void:
+	race.follow_camera.target = race.kart
 	if player.finished:
 		player.body.controller = Callable()
 	race.hud.sprint = null

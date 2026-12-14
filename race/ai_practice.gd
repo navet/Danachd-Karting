@@ -28,6 +28,7 @@ func begin(session: Node3D) -> void:
 	race.track.select_direction(false)
 	rival.name = "PracticeBambino"
 	rival.track = race.track
+	rival.engine_volume = player.engine_volume
 	# Practice stays non-contact. Single Race resolves pairs in race_grid.gd.
 	player.collision_layer = 0
 	rival.collision_layer = 0

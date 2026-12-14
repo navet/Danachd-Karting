@@ -19,6 +19,7 @@ func check(condition: bool, description: String) -> void:
 func run() -> void:
 	await test_menus()
 	await test_trial_options()
+	await test_weekend()
 	await test_ai_practice()
 	await test_sprint()
 	var race = FIRST_DRIVE.instantiate()
@@ -268,6 +269,7 @@ func test_menus() -> void:
 	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
 	tap_key(KEY_ENTER)
 	await process_frame
 	check(menus.page == menus.Page.GARAGE and race.driver.number == 42, "garage opens with the original driver")
@@ -308,7 +310,7 @@ func test_menus() -> void:
 	root.add_child(restored)
 	check(restored.driver.number == 43 and restored.kart.model.nose_number.text == "43" and restored.kart.model.helmet_paints["Pearl helmet"].albedo_color.is_equal_approx(DriverProfile.PALETTE.Orange), "fresh scene applies saved number and shell colour to the 3D model")
 	restored.free()
-	menus.rows[4].grab_focus()
+	menus.rows[5].grab_focus()
 	if FileAccess.file_exists(race.driver.path):
 		DirAccess.remove_absolute(race.driver.path)
 	tap_key(KEY_UP)
@@ -330,7 +332,8 @@ func test_menus() -> void:
 		check(race.hud.use_mph, "Xbox D-pad adjusts the selected setting")
 		tap_pad(JOY_BUTTON_B)
 		await process_frame
-		check(menus.page == menus.Page.TITLE and menus.rows[3].has_focus(), "Xbox B returns focus to Settings")
+		check(menus.page == menus.Page.TITLE and menus.rows[4].has_focus(), "Xbox B returns focus to Settings")
+		tap_pad(JOY_BUTTON_DPAD_UP)
 		tap_pad(JOY_BUTTON_DPAD_UP)
 		tap_pad(JOY_BUTTON_DPAD_UP)
 		tap_pad(JOY_BUTTON_DPAD_UP)
@@ -425,6 +428,7 @@ func test_trial_options() -> void:
 	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
 	tap_key(KEY_ENTER)
 	tap_key(KEY_UP)
 	tap_key(KEY_UP)
@@ -455,6 +459,7 @@ func test_trial_options() -> void:
 		check(kart.stick_sensitivity == 1 and is_equal_approx(InputMap.action_get_deadzone("steer_left"), 0.15) and is_equal_approx(InputMap.action_get_deadzone("brake"), 0.04), "controller defaults restore original input response")
 		tap_pad(JOY_BUTTON_B)
 		tap_pad(JOY_BUTTON_B)
+		tap_key(KEY_UP)
 		tap_key(KEY_UP)
 		tap_key(KEY_UP)
 		tap_key(KEY_UP)
@@ -637,6 +642,127 @@ func test_ai_practice() -> void:
 	tap_key(KEY_ENTER)
 	tap_key(KEY_ENTER)
 	check(not paused and race.timing.is_physics_processing() and race.get_node("Ghost").is_physics_processing(), "time trial remains playable after AI practice")
+	paused = false
+	race.queue_free()
+	await process_frame
+
+func test_weekend() -> void:
+	var prefix := "user://weekend_test_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var race = load("res://race/main.tscn").instantiate()
+	race.settings_path = prefix + ".cfg"
+	race.get_node("Overlay/HandlingPanel").profile_path = ""
+	race.get_node("LapTiming").record_path = prefix + "_pb.cfg"
+	root.add_child(race)
+	var menus = race.get_node("Overlay/Menus")
+	var meeting = race.weekend
+	var voice = race.kart.engine_voice
+	var loops := true
+	for stream in voice.LOOPS:
+		loops = loops and stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and stream.get_length() > 1.9
+	check(loops, "all four engine samples loop continuously")
+	var idle: Vector4 = voice.update_tone(1, 0, 0, 0)
+	var low: Vector4 = voice.update_tone(1, 0.4, 1, 0)
+	var low_hz: float = voice.frequency
+	var power: Vector4 = voice.update_tone(1, 1, 1, 0)
+	var high_hz: float = voice.frequency
+	var coast: Vector4 = voice.update_tone(1, 0.75, 0, 1)
+	check(idle.x > 0 and low.y > 0.7 and power.z > 0.9 and coast.w > 0.5 and high_hz > low_hz and high_hz > voice.frequency, "two-stroke responds to load, speed and closed throttle")
+	menus.settings.values.engine = 0
+	menus.settings.apply_to_race(race)
+	menus.settings.save()
+	check(race.kart.engine_volume == 0 and GameSettings.new(race.settings_path).values.engine == 0, "engine mute persists in settings")
+	await process_frame
+	for i in 3:
+		tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_A)
+	check(menus.page == menus.Page.MEETING_SETUP and not meeting.started, "Race Weekend opens with a fresh meeting")
+	tap_key(KEY_DOWN)
+	tap_key(KEY_LEFT)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_RIGHT)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	check(race.in_weekend and race.practice and meeting.laps == 3 and meeting.level == 2, "optional practice saves three laps and Expert difficulty")
+	tap_key(KEY_ESCAPE)
+	tap_key(KEY_UP)
+	tap_key(KEY_UP)
+	tap_pad(JOY_BUTTON_A)
+	check(paused and menus.page == menus.Page.WEEKEND and not race.practice and meeting.orders.is_empty(), "ending free practice goes to qualifying without awarding points")
+	tap_key(KEY_ENTER)
+	var grid = race.sprint
+	if grid == null:
+		check(false, "qualifying started")
+		paused = false
+		race.free()
+		return
+	check(grid.qualifying and grid.laps == 2 and grid.difficulty == 2 and grid.player.body.visible and not grid.field[0].body.visible, "qualifying uses two solo flying laps")
+	grid.countdown = 0
+	grid.release_grid()
+	grid.update_pack(STEP)
+	check(grid.contacts == 0 and grid.player.progress == -18, "equal qualifying run-ups with no contact or traffic planning")
+	var road: PackedVector2Array = race.track.line
+	for entry in grid.field:
+		entry.clock.advance(road[0], STEP)
+		for lap in 2:
+			var dt := 0.14 + 0.002*int(entry.slot) + 0.001*lap
+			if entry == grid.player and lap == 0:
+				grid.recover(entry, "Reset")
+			for i in range(1, road.size()):
+				entry.clock.advance(road[i], dt)
+			entry.body.position = LarkhallTrack.world_point(road[0])
+			grid.score(entry, dt)
+	check(grid.player.attempts[0] == 0 and grid.player.attempts[1] > 0 and grid.player.clock.best_ms == grid.player.attempts[1], "recovery deletes the faster attempt and retains only the clean qualifying time")
+	grid.player.body.hide()
+	grid.field[1].finished = false
+	check(grid.watch_qualifying() and grid.live_driver == grid.field[1] and race.follow_camera.target == grid.field[1].body, "after qualifying the camera follows a remaining timed lap")
+	grid.field[1].finished = true
+	grid._physics_process(STEP)
+	check(grid.complete and paused and meeting.orders.size() == 1 and meeting.orders[0] == meeting.FIELD, "the fastest valid times set the qualifying order")
+	var path: String = meeting.path
+	var restored = load("res://race/weekend.gd").new(path)
+	check(restored.orders == meeting.orders and restored.times == meeting.times and restored.level == 2 and restored.laps == 3, "qualifying times, order and options survive reload")
+	# Re-enter through the results action and check each actual starting pose.
+	var results := [[4, 1, 0, 2, 3, 5, 6, 7], [1, 4, 3, 0, 2, 5, 6, 7], [7, 3, 4, 0, 1, 2, 5, 6]]
+	for i in 3:
+		tap_pad(JOY_BUTTON_A)
+		race.weekend = load("res://race/weekend.gd").new(path)
+		meeting = race.weekend
+		var order: Array = meeting.order_for_next()
+		if i == 2:
+			check(order == [1, 4, 0, 3, 2, 5, 6, 7] and meeting.points(4) == 3, "combined heat positions set final grid with qualifying tie-break")
+		tap_pad(JOY_BUTTON_A)
+		grid = race.sprint
+		var correct := true
+		for pos in 8:
+			var entry = grid.standings[pos]
+			correct = correct and entry.slot == order[pos] and entry.grid_index == pos and entry.station == road.size()-2-pos
+		check(correct and not grid.qualifying and grid.laps == 3 and race.follow_camera.target == race.kart, "saved starting order, camera and grid positions for " + grid.session_name)
+		grid.restart()
+		grid.standings.clear()
+		for id in results[i]:
+			grid.standings.append(grid.field[id])
+		grid.complete = true
+		grid.classified.emit()
+		check(meeting.orders.back() == results[i] and not meeting.save_failed, "classification saved after " + grid.session_name)
+	tap_key(KEY_ENTER)
+	check(menus.page == menus.Page.WEEKEND and meeting.order_for_next() == results[2] and meeting.orders.size() == 4, "the final alone determines weekend results")
+	tap_key(KEY_ENTER)
+	tap_key(KEY_ESCAPE)
+	check(meeting.orders.size() == 4 and menus.page == menus.Page.WEEKEND, "backing out of a new weekend keeps the saved results")
+	tap_key(KEY_ESCAPE)
+	check(not race.in_weekend and race.sprint == null and race.timing.is_physics_processing() and not FileAccess.file_exists(prefix + "_pb.cfg"), "leaving the weekend restores solo modes without changing records")
+	var bad := ConfigFile.new()
+	bad.set_value("weekend", "version", 1)
+	bad.set_value("weekend", "laps", 5)
+	bad.set_value("weekend", "difficulty", 1)
+	bad.set_value("weekend", "orders", [[0, 0, 2, 3, 4, 5, 6, 7]])
+	bad.set_value("weekend", "times", [0, 0, 0, 0, 0, 0, 0, 0])
+	bad.save(path)
+	var broken = load("res://race/weekend.gd").new(path)
+	check(broken.damaged and not broken.started, "corrupt weekend cannot stage duplicate karts")
+	for file in [race.settings_path, path]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
 	paused = false
 	race.queue_free()
 	await process_frame

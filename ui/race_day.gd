@@ -118,7 +118,7 @@ func _draw() -> void:
 		draw_title()
 
 func title_rect(index: int) -> Rect2:
-	return Rect2(53, 333 + index*49, 365, 47)
+	return Rect2(53, 329 + index*42, 365, 41)
 
 func draw_title() -> void:
 	fade(Rect2(0, 0, 720, 720), Color("001829"), Color("00182900"))
@@ -137,8 +137,10 @@ func draw_title() -> void:
 	var layout: String = "TRACK A    /    FOLLOW THE BLUE KART" if selected == 1 else "%s    /    %.2f KM" % [trial.layout_name().to_upper(), LarkhallTrack.LAP_METRES / 1000]
 	if selected == 2:
 		layout = "TRACK A    /    EIGHT KARTS"
+	elif selected == 3:
+		layout = "TRACK A    /    RACE WEEKEND"
 	text_at(233, 682, layout, 16, PAPER, bold, 0, 2)
-	draw_string(bold, Vector2(748, 682), "BAMBINO" if selected in [1, 2] else trial.class_label().to_upper(), HORIZONTAL_ALIGNMENT_RIGHT, 367, 18, PAPER)
+	draw_string(bold, Vector2(748, 682), "BAMBINO" if selected in [1, 2, 3] else trial.class_label().to_upper(), HORIZONTAL_ALIGNMENT_RIGHT, 367, 18, PAPER)
 	text_at(1145, 683, "#%d" % driver.number, 29, ORANGE, heavy, 0.15, -1)
 
 func draw_log() -> void:

@@ -6,6 +6,8 @@ var driver: DriverProfile
 var trial := preload("res://race/trial_selection.gd").new()
 var practice: Node
 var sprint: Node
+var weekend: RefCounted
+var in_weekend := false
 
 @onready var track: LarkhallTrack = $Larkhall
 @onready var kart: PlayerKart = $Kart
@@ -14,6 +16,7 @@ var sprint: Node
 @onready var hud = $Overlay/HUD
 
 func _ready() -> void:
+	weekend = preload("res://race/weekend.gd").new(settings_path.get_basename() + "_weekend.cfg" if not settings_path.is_empty() else "")
 	driver = DriverProfile.new(settings_path.get_basename() + "_driver.cfg" if not settings_path.is_empty() else "")
 	apply_driver(driver)
 	kart.track = track
@@ -43,6 +46,10 @@ func _physics_process(_dt: float) -> void:
 func begin_sprint(laps: int, difficulty: int) -> void:
 	sprint = preload("res://race/sprint.gd").new()
 	add_child(sprint)
+	if in_weekend:
+		weekend.configure(sprint)
+		laps = 2 if sprint.qualifying else weekend.laps
+		difficulty = weekend.level
 	sprint.begin(self, laps, difficulty)
 	sprint.classified.connect($Overlay/Menus.show_results)
 

@@ -10,6 +10,10 @@ var stick_sensitivity := 1.0
 # Optional fixed-step input source. X is signed steering, Y throttle, Z brake.
 var controller: Callable
 var held_on_grid := false
+var engine_voice := preload("res://audio/engine_voice.gd").new()
+var engine_volume := 0.7
+var engine_throttle := 0.0
+var engine_brake := 0.0
 var yaw_rate := 0.0
 var on_grass := false
 var model: Node3D
@@ -34,6 +38,7 @@ func _ready() -> void:
 	add_child(collider)
 	model = MODEL.new()
 	add_child(model)
+	add_child(engine_voice)
 
 func steering_input() -> float:
 	var command := Input.get_axis("steer_left", "steer_right")
@@ -42,6 +47,8 @@ func steering_input() -> float:
 
 func _physics_process(dt: float) -> void:
 	if held_on_grid:
+		engine_throttle = 0.0 if controller.is_valid() else Input.get_action_strength("throttle") * 0.58
+		engine_brake = 0.0
 		return
 	var input: Vector3
 	if controller.is_valid():
@@ -51,6 +58,8 @@ func _physics_process(dt: float) -> void:
 	var command := input.x
 	var gas := input.y
 	var brake := input.z
+	engine_throttle = gas
+	engine_brake = brake
 	read_surface()
 	on_grass = surface_name == "GRASS"
 	drive_step(dt, command, gas, brake, on_grass)
@@ -135,6 +144,9 @@ func drive_step(dt: float, command: float, gas: float, brake: float, grass: bool
 	rotate_y(-yaw_rate * dt)
 
 func place_at(pose: Transform3D) -> void:
+	engine_voice.reset()
+	engine_throttle = 0
+	engine_brake = 0
 	global_transform = pose
 	velocity = Vector3.ZERO
 	steering = 0.0

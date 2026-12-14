@@ -14,6 +14,9 @@ class Entry:
 	var driver_name: String
 	var colour: Color
 	var slot: int
+	var grid_index: int
+	var attempts: Array[int] = []
+	var void_lap := false
 	var station: float
 	var side: float
 	var protection := 0.0
@@ -53,6 +56,12 @@ var contacts := 0
 var player_layer: int
 var player_speed: float
 var player_drive: float
+var start_order: Array = []
+var qualifying := false
+
+func start_station(entry: Entry) -> int:
+	# Solo qualifying gives every kart the same 36 m run to the line.
+	return race.track.line.size() - (18 if qualifying else 2+entry.grid_index)
 
 func build_grid(session: Node3D, pace: float) -> void:
 	race = session
@@ -112,28 +121,40 @@ func pose(index: int, side: float) -> Transform3D:
 func stage() -> void:
 	contacts = 0
 	for entry in field:
-		var i: int = race.track.line.size()-2-entry.slot
-		entry.side = 1.5 if entry.slot%2 == 0 else -1.5
+		entry.grid_index = entry.slot if start_order.is_empty() else start_order.find(entry.slot)
+		var i := start_station(entry)
+		entry.side = 1.5 if entry.grid_index%2 == 0 else -1.5
+		if qualifying:
+			entry.side = 0
+		entry.attempts.clear()
+		entry.void_lap = false
 		entry.station = i
-		entry.progress = -2-entry.slot
+		entry.progress = i-race.track.line.size()
 		entry.finished = false
 		entry.stranded = false
 		entry.finish_time = 0
 		entry.penalty = 0
 		entry.protection = 0
 		entry.body.held_on_grid = true
-		entry.body.show()
+		entry.body.visible = not qualifying or entry == player
 		entry.body.place_at(pose(i, entry.side))
 		entry.body.model.set_steer(0.0)
 		entry.clock.select_record("")
 		if entry.pilot:
 			entry.pilot.grid_start(i, entry.side, 0.08 + (entry.slot*7%5)*0.045)
+			if qualifying:
+				entry.pilot.lane_weight = 0
 
 func release_grid() -> void:
 	for entry in field:
 		entry.body.held_on_grid = false
 
 func update_pack(dt: float) -> void:
+	if qualifying:
+		for entry in field:
+			if not entry.finished:
+				entry.locate()
+		return
 	for entry in field:
 		if entry.finished:
 			continue
@@ -155,6 +176,8 @@ func update_pack(dt: float) -> void:
 			entry.pilot.plan(field, dt)
 
 func clear_of_pack(entry: Entry, point: Vector3) -> bool:
+	if qualifying:
+		return true
 	for other in field:
 		if entry != other and not other.finished and point.distance_squared_to(other.body.position) < 2.4*2.4:
 			return false

@@ -1,6 +1,6 @@
 # HMT Karting development roadmap
 
-**Milestones 6B and 6C are ready for driver review.** Press F5 in Godot 4.8 and choose **Single Race → Start race**. You start P5 on a grid of eight Bambinos at Larkhall. The default is five laps on Club difficulty. Hold W or RT for the green lights.
+**Milestone 6D is ready for driver review.** Press F5 in Godot 4.8 and choose **Race Weekend**. For a short test, choose three laps on Club difficulty. Adjust the two-stroke sound in **Settings → Engine volume**.
 
 ## Play
 
@@ -17,7 +17,7 @@ $godot = 'D:\Dev\Godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_conso
 | Accelerate | W or ↑ | RT |
 | Brake | S or ↓ | LT |
 | Steer | A/D or ←/→ | Left stick |
-| Recover in Single Race (+2 s), return to the start in other modes | R | Y |
+| Recover in a race (+2 s), delete the current qualifying lap or reset in practice and Time Trial | R | Y |
 | Watch AI / return to kart in practice, toggle ghost in Time Trial | G | X |
 | Pause or resume | Esc | Menu |
 | Open handling settings | F3 | Menu → Kart handling |
@@ -135,9 +135,16 @@ Godot 4.7.2 passed 71 automated checks, including three consecutive timed laps. 
 - [ ] **Keyboard review.** Start a three-lap race, recover with R, finish and check the penalty on the results sheet. Try Race again, then return to Time Trial and confirm your original record.
 - [ ] **Xbox hardware review.** Use the D-pad and A to change the length and difficulty. Hold RT on the lights, use LT and the stick in traffic, recover with Y, then use Menu to pause and restart.
 
+### 6D — Race Weekend and two-stroke engines
+
+- [x] Offer optional free practice and two timed flying laps. Set the first grid from the best valid lap and the second from Heat 1 results. Add the two finishing positions for the final grid and break ties by qualifying order. The final sets the overall result.
+- [x] Save between sessions, restore the next grid and retain a completed meeting until a new one starts. The weekend uses its own record and leaves Time Trial saves alone.
+- [x] Synthesise a two-stroke engine for the Bambino with separate idle, acceleration, power and lift-off sounds. Follow the active kart and attenuate rivals with distance. Save the engine volume preference.
+- [x] Run an automated Club meeting with three laps per race and reload after every session. Three rivals finished the heats on 14 points each and lined up in qualifying order. Record and inspect a solo launch, braking, silence in the menu and a full-grid start.
+- [ ] **Driver review.** Try free practice and end it via Pause. Check that a reset deletes one qualifying lap. Quit after Heat 1 and verify the grid on return. Compare your engine with the surrounding pack at the start and listen for changes through the banked hairpin. Record the input device and preferred volume.
+
 ### Next checks after review
 
-- [ ] **6D** Save between optional practice, two flying qualifying laps, two heats and a final. Qualifying sets the first grid, Heat 1 sets the second, and combined scores determine the final grid.
 - [ ] **6E** Review engine audio, tyre scrub, contact sounds and track ambience.
 
 ## 7. Owner-driver garage
