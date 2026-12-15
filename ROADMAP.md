@@ -4,6 +4,8 @@
 
 ## Play
 
+Download [v0.3 Alpha for Mac or Windows](https://github.com/navet/Danachd-Karting/releases/tag/v0.3). The universal Mac ZIP is ad-hoc signed. First-launch, audio and controller checks on Apple silicon and Intel Macs remain open.
+
 Open `project.godot` in Godot and press **F5**. Alternatively, run these lines from this folder in PowerShell. The first command imports a fresh checkout.
 
 ```powershell

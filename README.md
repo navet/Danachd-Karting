@@ -6,9 +6,16 @@ Race the orange **#42 Bambino** against seven rivals at Larkhall, study an AI dr
 
 ## Get on track
 
-**Windows 64-bit** · [Download HMT Karting v0.2 Alpha](https://github.com/navet/Danachd-Karting/releases/download/v0.2/HMT.Karting.exe) · [Release notes](https://github.com/navet/Danachd-Karting/releases/tag/v0.2)
+**[HMT Karting v0.3 Alpha](https://github.com/navet/Danachd-Karting/releases/tag/v0.3)** includes Race Weekend, two-stroke engine audio and the first Mac build.
 
-Run the downloaded executable directly. The game data is included. **Race Weekend and the two-stroke audio are newer than v0.2.** To try them, open [project.godot](project.godot) in **Godot 4.8** with the Forward+ renderer and press **F5**.
+| Download | How to play |
+| --- | --- |
+| [macOS · Apple silicon and Intel](https://github.com/navet/Danachd-Karting/releases/download/v0.3/HMT.Karting.macOS.zip) | Unzip the download, move **HMT Karting.app** to Applications and open it. |
+| [Windows · 64-bit](https://github.com/navet/Danachd-Karting/releases/download/v0.3/HMT.Karting.exe) | Run **HMT.Karting.exe**. The game data is included. |
+
+The Mac alpha uses an ad-hoc signature and has no Apple notarisation. macOS may block the first launch. See [Apple's guidance on opening downloaded apps](https://support.apple.com/en-gb/102445). Native Mac playtesting is still outstanding.
+
+To play from source, open [project.godot](project.godot) in **Godot 4.8** with the Forward+ renderer and press **F5**.
 
 For a first race, choose **Single Race → Start race**. Hold **W**, **↑** or **RT** while the red lights fill. The kart launches on green.
 
@@ -125,6 +132,20 @@ Open [Settings](art/previews/settings.png) from the title, Track log or pause me
 See the [roadmap and playtest checklist](ROADMAP.md) for milestone 6D. [AGENTS.md](AGENTS.md) covers the project structure, Blender asset pipeline and Godot CLI tests. Rebuild the engine loops with `python art/source/build_engine_audio.py` and reimport in Godot.
 
 Game settings, driver details and handling overrides are stored in `user://settings.cfg`, `user://settings_driver.cfg` and `user://handling.cfg`. The original Track A Bambino record and replay share `user://larkhall_track_a_pb.cfg`. Other layout and class combinations use separate files.
+
+<details>
+<summary>Build the macOS and Windows packages</summary>
+
+Install the export templates matching Godot 4.8. Run from the project root with Godot on your path, or substitute your Godot executable. The macOS preset produces a universal app in a ZIP that preserves executable permissions.
+
+```powershell
+New-Item -ItemType Directory -Force -Path build/macos, build/windows
+godot --headless --path . --import
+godot --headless --path . --export-release "macOS" "build/macos/HMT Karting.zip"
+godot --headless --path . --export-release "Windows Desktop" "build/windows/HMT Karting.exe"
+```
+
+</details>
 
 <details>
 <summary>Refresh the screenshots with Godot 4.8</summary>

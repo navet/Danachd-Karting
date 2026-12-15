@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>HMT Karting 42</title>
+  <rect x="68" y="68" width="888" height="888" rx="202" fill="#06283d"/>
+  <path d="M68 735H956V754C956 866 866 956 754 956H270C158 956 68 866 68 754Z" fill="#fb4f14"/>
+  <path d="M207 208H837L827 251H197Z" fill="#fb4f14"/>
+  <g fill="#fff5da" transform="translate(99 0) skewX(-11)">
+    <path fill-rule="evenodd" d="M358 300H490V521H532V601H490V677H392V601H174V522ZM392 393L282 521H392Z"/>
+    <path d="M569 429Q564 293 730 293Q881 293 881 409Q881 492 785 543L688 594H885V677H558V605Q558 551 632 510L736 453Q778 431 778 407Q778 372 724 372Q670 372 669 429Z"/>
+  </g>
+  <path d="M327 803H469L451 865H309ZM500 803H587L569 865H482ZM618 803H676L658 865H600Z" fill="#fff5da"/>
+</svg>
