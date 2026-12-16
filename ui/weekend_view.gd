@@ -4,13 +4,14 @@ static func briefing(ui, meeting) -> void:
 	ui.word(Vector2(54, 77), "LARKHALL    /    TRACK A    /    BAMBINO", 17, ui.ORANGE)
 	ui.word(Vector2(49, 148), "Race Weekend", 50, ui.PAPER, ui.logo)
 	ui.word(Vector2(54, 197), "2 flying laps    /    2 heats    /    Final", 20, ui.race_day.PALE)
-	ui.word(Vector2(54, 580), "Free practice is optional. Pause to end it.", 16, ui.PAPER)
+	ui.word(Vector2(54, 569), "Finish the final penalty-free for £60 sponsorship.", 16, ui.PAPER)
+	ui.word(Vector2(54, 596), "Practice is free. Pause to end the session.", 16, ui.PAPER)
 	var note := "Progress saves between sessions."
 	if meeting.started:
 		note = "Starting a session replaces the saved weekend."
 	elif meeting.damaged:
-		note = "Save unreadable. Start to replace it."
-	ui.word(Vector2(54, 612), note, 16, ui.ORANGE)
+		note = "Save unreadable. Check the weekend file."
+	ui.word(Vector2(54, 623), note, 16, ui.ORANGE)
 	var hint := "D-pad   Change      A   Select      B   Back" if ui.pad else "← →   Change       Enter   Select       Esc   Back"
 	ui.word(Vector2(54, 670), hint, 16, ui.race_day.PALE)
 
@@ -58,5 +59,9 @@ static func standings(ui, meeting) -> void:
 	var place: int = order.find(meeting.Grid.PLAYER_SLOT)+1
 	var label: String = "You finished P%d" % place if complete else ("You start P%d" % place if count else "2 flying laps")
 	ui.word(Vector2(920, 259), label, 34, ui.PAPER, ui.logo)
+	var balance := "£%d available" % meeting.owner.data.cash
+	if meeting.owner.data.paid:
+		balance += "    /    Entry paid"
+	ui.word(Vector2(925, 302), ui.entry_error if ui.entry_error else balance, 16, ui.ORANGE)
 	save_status(ui, meeting)
-	ui.word(Vector2(925, 670), "A   Select      B   Main menu" if ui.pad else "Enter   Select     Esc   Main menu", 16, ui.race_day.PALE)
+	ui.word(Vector2(925, 670), "A   Select      B   Quick Drive" if ui.pad else "Enter   Select     Esc   Quick Drive", 16, ui.race_day.PALE)

@@ -19,6 +19,8 @@ func check(condition: bool, description: String) -> void:
 func run() -> void:
 	await test_menus()
 	await test_trial_options()
+	await test_owner()
+	await test_paddock()
 	await test_weekend()
 	await test_ai_practice()
 	await test_sprint()
@@ -263,13 +265,13 @@ func test_menus() -> void:
 	root.add_child(race)
 	var menus = race.get_node("Overlay/Menus")
 	await process_frame
-	check(paused and menus.showroom.current and not race.hud.visible and menus.rows[0].has_focus(), "title opens on Time Trial with the simulation paused")
+	check(paused and menus.showroom.current and not race.hud.visible and menus.rows.size() == 5 and menus.rows[0].has_focus() and menus.rows[0].text == "START CAREER", "five-item title opens on Start Career with the simulation paused")
 	check(race.hud.use_mph and race.hud.display_speed(56.0 / 3.6) == 35, "default MPH display converts the Bambino top speed")
 	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
-	tap_key(KEY_DOWN)
-	tap_key(KEY_DOWN)
-	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	tap_key(KEY_UP)
+	tap_key(KEY_UP)
 	tap_key(KEY_ENTER)
 	await process_frame
 	check(menus.page == menus.Page.GARAGE and race.driver.number == 42, "garage opens with the original driver")
@@ -282,7 +284,7 @@ func test_menus() -> void:
 	tap_pad(JOY_BUTTON_DPAD_RIGHT)
 	check(race.kart.model.nose_number.text == "43" and race.driver.number == 42, "unsaved number is visible only in preview")
 	tap_pad(JOY_BUTTON_B)
-	check(menus.page == menus.Page.TITLE and race.kart.model.nose_number.text == "42", "garage cancel restores the live model")
+	check(menus.page == menus.Page.WORKSHOP and menus.rows[6].has_focus() and race.kart.model.nose_number.text == "42", "profile cancel returns to Garage and restores the live model")
 	tap_key(KEY_ENTER)
 	tap_key(KEY_ENTER)
 	for letter in "Alex":
@@ -310,11 +312,10 @@ func test_menus() -> void:
 	root.add_child(restored)
 	check(restored.driver.number == 43 and restored.kart.model.nose_number.text == "43" and restored.kart.model.helmet_paints["Pearl helmet"].albedo_color.is_equal_approx(DriverProfile.PALETTE.Orange), "fresh scene applies saved number and shell colour to the 3D model")
 	restored.free()
-	menus.rows[5].grab_focus()
+	menus.rows[6].grab_focus()
 	if FileAccess.file_exists(race.driver.path):
 		DirAccess.remove_absolute(race.driver.path)
-	tap_key(KEY_UP)
-	tap_key(KEY_UP)
+	tap_key(KEY_ESCAPE)
 	tap_key(KEY_DOWN)
 	tap_key(KEY_ENTER)
 	await process_frame
@@ -332,11 +333,11 @@ func test_menus() -> void:
 		check(race.hud.use_mph, "Xbox D-pad adjusts the selected setting")
 		tap_pad(JOY_BUTTON_B)
 		await process_frame
-		check(menus.page == menus.Page.TITLE and menus.rows[4].has_focus(), "Xbox B returns focus to Settings")
+		check(menus.page == menus.Page.TITLE and menus.rows[3].has_focus(), "Xbox B returns focus to Settings")
 		tap_pad(JOY_BUTTON_DPAD_UP)
 		tap_pad(JOY_BUTTON_DPAD_UP)
-		tap_pad(JOY_BUTTON_DPAD_UP)
-		tap_pad(JOY_BUTTON_DPAD_UP)
+		tap_pad(JOY_BUTTON_A)
+		check(menus.page == menus.Page.QUICK_DRIVE and menus.rows[0].has_focus(), "Quick Drive focuses Time Trial")
 		tap_pad(JOY_BUTTON_A)
 	await process_frame
 	check(paused and menus.page == menus.Page.TRACK_LOG and menus.rows[0].has_focus() and menus.showroom.size == 74.0, "Time Trial opens the Larkhall aerial track log with Start focused")
@@ -349,10 +350,10 @@ func test_menus() -> void:
 	await process_frame
 	check(menus.page == menus.Page.TRACK_LOG and menus.rows[2].has_focus() and menus.showroom.size == 74.0, "closing settings restores log camera and focus")
 	tap_pad(JOY_BUTTON_B)
-	check(menus.page == menus.Page.TITLE and menus.rows[0].has_focus() and menus.showroom.size < 3.0, "Xbox B backs out to the live kart")
+	check(menus.page == menus.Page.QUICK_DRIVE and menus.rows[0].has_focus() and menus.showroom.size < 3.0, "Xbox B backs out to Quick Drive with the live kart")
 	tap_key(KEY_ENTER)
 	tap_key(KEY_ESCAPE)
-	check(menus.page == menus.Page.TITLE and paused, "Escape also returns from track log to title")
+	check(menus.page == menus.Page.QUICK_DRIVE and paused, "Escape also returns from track log to Quick Drive")
 	tap_key(KEY_ENTER)
 	await process_frame
 	tap_pad(JOY_BUTTON_A)
@@ -390,11 +391,13 @@ func test_menus() -> void:
 	tap_pad(JOY_BUTTON_A)
 	check(paused and menus.page == menus.Page.TITLE and menus.showroom.current, "Return to main menu restores the title camera")
 	race.timing.best_ms = 92235
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
 	tap_key(KEY_ENTER)
 	check(menus.race_day.best_text == "1:32.235" and menus.race_day.ghost_text == "Set a lap", "track log displays a historical PB without a replay")
 	tap_key(KEY_RIGHT)
 	tap_key(KEY_ENTER)
-	check(menus.page == menus.Page.TITLE, "Back button returns to the main menu")
+	check(menus.page == menus.Page.QUICK_DRIVE, "Back returns to Quick Drive")
 	race.timing.ghost_ms = 93509
 	tap_key(KEY_ENTER)
 	check(menus.race_day.ghost_text == "1:33.509", "track log distinguishes a slower recorded ghost from the best time")
@@ -425,7 +428,6 @@ func test_trial_options() -> void:
 	var kart: PlayerKart = race.kart
 	var forward := track.spawn_pose.basis.z
 	await process_frame
-	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
@@ -461,8 +463,7 @@ func test_trial_options() -> void:
 		tap_pad(JOY_BUTTON_B)
 		tap_key(KEY_UP)
 		tap_key(KEY_UP)
-		tap_key(KEY_UP)
-		tap_key(KEY_UP)
+		tap_key(KEY_ENTER)
 		tap_key(KEY_ENTER)
 	if menus.page != menus.Page.TRACK_LOG:
 		menus.show_page(menus.Page.TRACK_LOG)
@@ -538,8 +539,35 @@ func test_ai_practice() -> void:
 	await process_frame
 	tap_pad(JOY_BUTTON_DPAD_DOWN)
 	tap_pad(JOY_BUTTON_A)
+	tap_pad(JOY_BUTTON_DPAD_DOWN)
+	tap_pad(JOY_BUTTON_A)
 	await process_frame
-	check(race.practice != null and not paused, "Xbox launches AI Practice directly from the title")
+	check(menus.page == menus.Page.PRACTICE and menus.rows[0].has_focus() and menus.rows[0].text == "Solo", "Practice defaults to Solo")
+	tap_pad(JOY_BUTTON_B)
+	check(menus.page == menus.Page.QUICK_DRIVE and menus.rows[1].has_focus(), "Back restores Practice in Quick Drive")
+	tap_key(KEY_ENTER)
+	tap_key(KEY_ENTER)
+	check(race.practice != null and not race.practice.rival and not race.practice.rival_clock and not race.practice.pilot, "Solo runs without AI, a rival clock or a rival kart")
+	menus.settings.apply_to_race(race)
+	send_key(KEY_G, true)
+	await physics_frame
+	await physics_frame
+	send_key(KEY_G, false)
+	check(not race.practice.watching and race.follow_camera.target == player and race.get_node("Ghost").enabled, "Solo ignores the AI camera shortcut and preserves the ghost preference")
+	var solo_clock: LapTiming = race.practice.player_clock
+	solo_clock.advance(track.line[0], STEP)
+	sample_lap(solo_clock, track, 0.18)
+	check(solo_clock.completed == 1 and solo_clock.best_ms > 0 and solo_clock.record_path.is_empty() and race.timing.best_ms == 91234 and not FileAccess.file_exists(original_file), "Solo times a session lap without writing to the trial record")
+	tap_key(KEY_ESCAPE)
+	tap_key(KEY_UP)
+	tap_key(KEY_UP)
+	tap_key(KEY_ENTER)
+	check(menus.page == menus.Page.QUICK_DRIVE and menus.rows[1].has_focus() and race.practice == null, "End practice returns to Quick Drive")
+	tap_pad(JOY_BUTTON_A)
+	tap_pad(JOY_BUTTON_DPAD_DOWN)
+	tap_pad(JOY_BUTTON_A)
+	await process_frame
+	check(race.practice != null and not paused and race.practice.rival != null, "Xbox launches With AI from Quick Drive")
 	if not race.practice:
 		paused = false
 		race.queue_free()
@@ -639,9 +667,228 @@ func test_ai_practice() -> void:
 	await process_frame
 	check(race.practice == null and race.follow_camera.target == player and player.collision_layer == original_layer and not player.controller.is_valid(), "leaving practice removes the rival and restores the player")
 	check(track.spawn_pose.is_equal_approx(original_pose) and player.setup.top_speed_mps == original_speed and race.timing.best_ms == 91234 and race.timing.best_ghost == saved_ghost and race.timing.record_path == original_file and not FileAccess.file_exists(original_file), "practice preserves the previous class, layout, record and ghost")
+	tap_key(KEY_DOWN)
 	tap_key(KEY_ENTER)
 	tap_key(KEY_ENTER)
-	check(not paused and race.timing.is_physics_processing() and race.get_node("Ghost").is_physics_processing(), "time trial remains playable after AI practice")
+	tap_key(KEY_ENTER)
+	check(not paused and race.timing.is_physics_processing() and race.get_node("Ghost").is_physics_processing() and not race.in_career, "Quick Drive launches Time Trial after AI practice")
+	paused = false
+	race.queue_free()
+	await process_frame
+
+func test_owner() -> void:
+	const Weekend = preload("res://race/weekend.gd")
+	var prefix := "user://owner_test_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var race = load("res://race/main.tscn").instantiate()
+	race.settings_path = prefix + ".cfg"
+	race.get_node("Overlay/HandlingPanel").profile_path = ""
+	race.get_node("LapTiming").record_path = prefix + "_pb.cfg"
+	root.add_child(race)
+	await process_frame
+	var ui = race.get_node("Overlay/Menus")
+	var meeting = race.weekend
+	var garage = meeting.owner
+	var kart: PlayerKart = race.kart
+	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_A)
+	check(ui.page == ui.Page.WORKSHOP and ui.workshop.bay.visible and paused, "keyboard and Xbox open the 3D kart garage")
+	tap_key(KEY_ENTER)
+	tap_pad(JOY_BUTTON_A)
+	check(ui.workshop.pending == "engine" and garage.data.cash == 1000, "engine purchase shows a quote before charging")
+	tap_pad(JOY_BUTTON_B)
+	check(garage.data.green == -1 and not FileAccess.file_exists(meeting.path), "cancelling keeps the original garage")
+	tap_key(KEY_ENTER)
+	tap_pad(JOY_BUTTON_A)
+	var restored := Weekend.new(meeting.path)
+	check(not restored.started and restored.owner.data.cash == 280 and restored.owner.motor() == "green" and restored.owner.data.ledger.size() == 2, "Green Tag purchase persists without starting a weekend")
+	tap_key(KEY_ESCAPE)
+	for i in 3:
+		tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_DPAD_LEFT)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_RIGHT)
+	tap_pad(JOY_BUTTON_B)
+	restored = Weekend.new(meeting.path)
+	check(restored.owner.data.pressure == 0 and restored.owner.data.width == 2 and not ui.workshop.bay.visible and ui.page == ui.Page.TITLE, "legal tyre and rear width changes survive leaving the bay")
+	ui.start_trial()
+	check(kart.power_factor == 1 and kart.corner_factor > 1 and kart.response_factor < 1 and kart.extra_drag > 0, "healthy Green Tag retains nominal output and applies garage handling choices")
+	ui.open_title()
+	ui.start_practice(ui.Practice.Mode.WITH_AI)
+	check(kart.corner_factor > 1 and garage.data.cash == 280 and garage.condition() == 100, "AI practice shares setup without entry or wear")
+	ui.open_title()
+	var original := kart.setup
+	original.brake_mps2 = 31.0
+	ui.race_setup()
+	ui.start_race()
+	tap_key(KEY_F3)
+	check(not paused and kart.setup != original and kart.setup.brake_mps2 == 17.5 and kart.corner_factor > 1, "race restricts tuning to garage settings and locks F3")
+	var grid = race.sprint
+	grid.restart()
+	check(garage.data.cash == 245, "one £35 charge on entry, none on restart")
+	grid.register_impact(1.5)
+	grid.register_impact(5.0)
+	grid.register_impact(4.0)
+	grid.player.clock.completed = 5
+	grid.player.clock.best_ms = 81234
+	grid.player.penalty = 2
+	grid.player.finished = true
+	grid.complete = true
+	grid.classified.emit()
+	meeting.record(grid, false)
+	restored = Weekend.new(meeting.path)
+	var d := restored.owner.data
+	check(d.cash == 265 and d.rounds == 1 and d.green_ms == 81234 and d.blue_ms == 0, "penalised P5 earns only family funds once and logs pace against the fitted engine")
+	check(d.green == 95 and d.blue == 100 and d.tyres == 90 and d.chassis == 95, "five laps and one distinct hard impact wear the fitted parts on disk")
+	ui.open_title()
+	check(kart.setup == original and original.brake_mps2 == 31.0 and kart.power_factor < 1, "solo tune restored with engine wear")
+	check(meeting.transaction("engine") == "" and garage.condition() == 100 and meeting.transaction("engine") == "" and garage.condition() == 95 and garage.data.cash == 265, "free engine swaps retain independent service condition")
+	check(meeting.transaction("service") == "" and meeting.transaction("repairs") == "" and garage.data.cash == 130 and garage.condition() == 100 and garage.data.chassis == 100, "service and damage-based repair restore the fitted parts")
+	check(meeting.transaction("tyres") != "" and meeting.start(5, 1) != "" and not meeting.started and garage.data.cash == 130 and garage.data.tyres == 90, "unaffordable entry and tyres leave funds and condition alone")
+	ui.workshop.open(ui)
+	ui.workshop.switch(ui, ui.workshop.Tab.BUDGET)
+	tap_pad(JOY_BUTTON_A)
+	tap_key(KEY_ENTER)
+	check(garage.data.cash == 280 and garage.data.skipped == 1 and meeting.transaction("skip") != "", "skip once to recover a family allowance when short of entry money")
+	check(meeting.transaction("tyres") == "" and meeting.transaction("tyres") != "", "new tyres cannot be charged twice at full condition")
+	restored = Weekend.new(meeting.path)
+	check(restored.owner.data.cash == 119 and restored.owner.data.tyres == 100 and restored.owner.condition() == 100 and restored.owner.data.skipped == 1, "maintenance, balance and skipped round reload together")
+	ui.workshop.back(ui)
+	ui.workshop.back(ui)
+	meeting.start(3, 1, true)
+	ui.weekend_menu()
+	tap_key(KEY_ENTER)
+	check(ui.page == ui.Page.WEEKEND and not ui.entry_error.is_empty() and race.sprint == null, "a shortfall blocks qualifying and displays the entry error")
+	tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_A)
+	tap_pad(JOY_BUTTON_A)
+	check(race.practice != null and not paused and garage.data.cash == 119, "free practice remains available immediately after a rejected entry")
+	ui.open_title()
+	var blocked := Weekend.new(prefix + "/no_folder.cfg")
+	check(blocked.transaction("engine") != "" and blocked.owner.data.cash == 1000 and blocked.owner.data.green == -1 and blocked.start(3, 0) != "" and not blocked.started, "failed writes roll back purchase and meeting")
+	var config := ConfigFile.new()
+	config.load(meeting.path)
+	config.erase_section("owner")
+	config.erase_section_key("weekend", "started")
+	config.save(meeting.path)
+	restored = Weekend.new(meeting.path)
+	check(restored.started and restored.owner.data.paid and restored.transaction("meeting") == "" and restored.owner.data.cash == 1000, "pre-garage weekend can resume with a complimentary entry")
+	config.set_value("owner", "data", {"cash": -4})
+	config.save(meeting.path)
+	restored = Weekend.new(meeting.path)
+	check(restored.damaged and restored.transaction("single") != "" and Weekend.new(meeting.path).damaged, "malformed wallet cannot be overwritten by a race fee")
+	DirAccess.remove_absolute(meeting.path)
+	paused = false
+	race.queue_free()
+	await process_frame
+
+func test_paddock() -> void:
+	const Weekend = preload("res://race/weekend.gd")
+	const Career = preload("res://race/career.gd")
+	var prefix := "user://paddock_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var race = load("res://race/main.tscn").instantiate()
+	race.settings_path = prefix + ".cfg"
+	race.get_node("Overlay/HandlingPanel").profile_path = ""
+	race.get_node("LapTiming").record_path = prefix + "_pb.cfg"
+	root.add_child(race)
+	await process_frame
+	var ui = race.get_node("Overlay/Menus")
+	var meeting = race.weekend
+	var path: String = meeting.path
+	# Leave a paid standalone weekend in progress, then run the club meeting.
+	meeting.start(8, 2)
+	var cash: int = meeting.owner.data.cash
+	tap_pad(JOY_BUTTON_A)
+	check(ui.page == ui.Page.PADDOCK and ui.workshop.bay.visible and meeting.career.stage == Career.Stage.READY and meeting.owner.data.cash == cash, "Start Career opens the paddock without charging")
+	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_LEFT)
+	tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_DPAD_LEFT)
+	check(meeting.career.laps == 3 and meeting.career.level == 0 and meeting.laps == 8 and meeting.level == 2, "club meeting length and difficulty leave Quick Drive untouched")
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	tap_pad(JOY_BUTTON_B)
+	check(ui.page == ui.Page.PADDOCK and ui.rows[4].has_focus(), "Garage returns directly to its paddock action")
+	tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_A)
+	check(ui.workshop.tab == ui.workshop.Tab.BUDGET, "team finances opens the shared ledger directly")
+	tap_key(KEY_ESCAPE)
+	check(ui.page == ui.Page.PADDOCK and ui.rows[5].has_focus(), "finances returns directly to paddock")
+	tap_key(KEY_ESCAPE)
+	check(ui.rows[0].text == "CONTINUE CAREER" and not ui.workshop.bay.visible, "title changes to Continue Career and hides the bay")
+	tap_key(KEY_ENTER)
+	tap_key(KEY_DOWN)
+	tap_pad(JOY_BUTTON_A)
+	tap_key(KEY_ESCAPE)
+	check(ui.page == ui.Page.PADDOCK and ui.rows[1].has_focus() and meeting.career.stage == Career.Stage.READY, "cancelling practice restores the paddock without advancing the meeting")
+	tap_pad(JOY_BUTTON_A)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
+	check(race.in_career and race.practice != null and not ui.workshop.bay.visible and meeting.owner.data.cash == cash, "club practice is free and stages the real circuit")
+	for i in 35:
+		await physics_frame
+	check(race.practice.watching and race.follow_camera.target == race.practice.rival and race.practice.rival.velocity.length() > 0 and not race.kart.visible, "Watch AI launches the blue kart and its camera without pedal input")
+	race.practice.set_watch(false)
+	check(race.kart.visible and not race.kart.controller.is_valid() and race.follow_camera.target == race.kart, "watch session can hand control back to the driver")
+	race.restart()
+	check(race.practice.watching and race.practice.pilot.started, "Watch AI reset starts another observation lap")
+	tap_key(KEY_ESCAPE)
+	tap_key(KEY_UP)
+	tap_key(KEY_UP)
+	tap_key(KEY_ENTER)
+	check(ui.page == ui.Page.PADDOCK and race.practice == null and not race.in_career and race.kart.visible and not race.kart.controller.is_valid(), "ending Watch AI restores the player and returns to the paddock")
+	tap_key(KEY_ENTER)
+	var grid = race.sprint
+	check(grid != null and grid.qualifying and grid.laps == 2 and meeting.owner.data.cash == cash-140, "club entry buys two flying laps and the final")
+	if grid:
+		tap_key(KEY_ESCAPE)
+		tap_key(KEY_UP)
+		tap_key(KEY_UP)
+		tap_key(KEY_ENTER)
+		tap_key(KEY_ENTER)
+		grid = race.sprint
+		check(grid.qualifying and meeting.owner.data.cash == cash-140, "leaving qualifying and returning does not repay the entry")
+		var order := [2,4,1,0,3,5,6,7]
+		grid.standings.clear()
+		for id in order:
+			grid.standings.append(grid.field[id])
+		grid.player.clock.completed = 2
+		grid.complete = true
+		grid.classified.emit()
+		tap_pad(JOY_BUTTON_A)
+		check(ui.page == ui.Page.PADDOCK and meeting.career.position() == 2 and meeting.owner.data.tyres == 96 and meeting.owner.data.paid, "qualifying earns P2 and applies wear without touching the standalone entry")
+		race.weekend = Weekend.new(path)
+		meeting = race.weekend
+		ui.open_title()
+		tap_key(KEY_ENTER)
+		check(ui.rows[0].text.contains("P2") and meeting.career.stage == Career.Stage.FINAL, "Continue Career restores the saved final position")
+		tap_pad(JOY_BUTTON_A)
+		grid = race.sprint
+		check(grid.start_order == order and grid.player.grid_index == 1 and grid.laps == 3 and grid.difficulty == 0 and grid.session_name == "Final", "club final starts directly from qualifying with the chosen options")
+		grid.player.clock.completed = 3
+		grid.complete = true
+		grid.classified.emit()
+		meeting.record(grid, false, true)
+		var saved := Weekend.new(path)
+		check(saved.career.stage == Career.Stage.FINISHED and saved.owner.data.cash == cash-140+100+60+20 and saved.owner.data.tyres == 90 and saved.owner.data.rounds == 1, "club final pays family, sponsor and P2 bonus once across reload")
+		check(saved.started and saved.owner.data.paid and saved.next_session() == "Qualifying" and saved.laps == 8 and saved.level == 2, "career finish preserves a paid eight-lap Quick Drive weekend")
+		tap_pad(JOY_BUTTON_B)
+		check(ui.page == ui.Page.PADDOCK and ui.rows[0].text == "New meeting" and race.sprint == null, "final results return to a completed paddock")
+		tap_key(KEY_ENTER)
+		check(meeting.career.stage == Career.Stage.READY and meeting.career.order.is_empty() and meeting.owner.data.cash == saved.owner.data.cash, "new meeting clears the grid and keeps equipment and funds")
+	var invalid := Career.new()
+	check(not invalid.restore({"stage": Career.Stage.FINAL, "order": [0,0,2,3,4,5,6,7], "laps": 3, "level": 1}), "reject duplicate drivers in saved career grid")
+	var broke := Weekend.new()
+	broke.career_change("open")
+	broke.owner.data.cash = 120
+	check(broke.career_change("enter") != "" and broke.career.stage == Career.Stage.READY and broke.owner.data.cash == 120, "insufficient club funds leave the meeting and wallet unchanged")
+	broke.owner.data.cash = 150
+	broke.path = prefix + "/no_folder.cfg"
+	check(broke.career_change("enter") != "" and broke.career.stage == Career.Stage.READY and broke.owner.data.cash == 150, "a failed career save rolls back the fee and grid")
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
 	paused = false
 	race.queue_free()
 	await process_frame
@@ -672,6 +919,8 @@ func test_weekend() -> void:
 	menus.settings.save()
 	check(race.kart.engine_volume == 0 and GameSettings.new(race.settings_path).values.engine == 0, "engine mute persists in settings")
 	await process_frame
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
 	for i in 3:
 		tap_key(KEY_DOWN)
 	tap_pad(JOY_BUTTON_A)
@@ -682,7 +931,12 @@ func test_weekend() -> void:
 	tap_key(KEY_RIGHT)
 	tap_key(KEY_DOWN)
 	tap_key(KEY_ENTER)
-	check(race.in_weekend and race.practice and meeting.laps == 3 and meeting.level == 2, "optional practice saves three laps and Expert difficulty")
+	tap_key(KEY_ESCAPE)
+	check(menus.page == menus.Page.MEETING_SETUP and menus.rows[3].has_focus() and not meeting.started, "cancelling the practice choice leaves the weekend untouched")
+	tap_key(KEY_ENTER)
+	tap_key(KEY_ENTER)
+	check(race.in_weekend and race.practice and not race.practice.rival and meeting.laps == 3 and meeting.level == 2, "Solo practice saves three laps and Expert difficulty")
+	check(meeting.owner.data.cash == 1000 and not meeting.owner.data.paid, "optional weekend practice is free")
 	tap_key(KEY_ESCAPE)
 	tap_key(KEY_UP)
 	tap_key(KEY_UP)
@@ -721,6 +975,7 @@ func test_weekend() -> void:
 	var path: String = meeting.path
 	var restored = load("res://race/weekend.gd").new(path)
 	check(restored.orders == meeting.orders and restored.times == meeting.times and restored.level == 2 and restored.laps == 3, "qualifying times, order and options survive reload")
+	check(restored.owner.data.paid and restored.owner.data.cash == 860 and restored.owner.data.tyres == 96 and restored.owner.data.blue_ms == grid.player.attempts[1], "qualifying pays weekend entry once and saves wear and valid Blue Tag pace")
 	# Re-enter through the results action and check each actual starting pose.
 	var results := [[4, 1, 0, 2, 3, 5, 6, 7], [1, 4, 3, 0, 2, 5, 6, 7], [7, 3, 4, 0, 1, 2, 5, 6]]
 	for i in 3:
@@ -738,12 +993,16 @@ func test_weekend() -> void:
 			correct = correct and entry.slot == order[pos] and entry.grid_index == pos and entry.station == road.size()-2-pos
 		check(correct and not grid.qualifying and grid.laps == 3 and race.follow_camera.target == race.kart, "saved starting order, camera and grid positions for " + grid.session_name)
 		grid.restart()
+		grid.player.clock.completed = 3
+		grid.player.finished = true
 		grid.standings.clear()
 		for id in results[i]:
 			grid.standings.append(grid.field[id])
 		grid.complete = true
 		grid.classified.emit()
 		check(meeting.orders.back() == results[i] and not meeting.save_failed, "classification saved after " + grid.session_name)
+	restored = load("res://race/weekend.gd").new(path)
+	check(not restored.owner.data.paid and restored.owner.data.cash == 1030 and restored.owner.data.rounds == 1 and restored.owner.data.tyres == 78, "one entry covers all sessions, then clean P3 final pays £100 family, £60 sponsor and £10 podium")
 	tap_key(KEY_ENTER)
 	check(menus.page == menus.Page.WEEKEND and meeting.order_for_next() == results[2] and meeting.orders.size() == 4, "the final alone determines weekend results")
 	tap_key(KEY_ENTER)
@@ -783,6 +1042,8 @@ func test_sprint() -> void:
 	race.timing.best_ms = 87654
 	var ghost: GhostLap = race.timing.best_ghost
 	await process_frame
+	tap_key(KEY_DOWN)
+	tap_key(KEY_ENTER)
 	tap_key(KEY_DOWN)
 	tap_key(KEY_DOWN)
 	tap_pad(JOY_BUTTON_A)

@@ -10,6 +10,11 @@ var stick_sensitivity := 1.0
 # Optional fixed-step input source. X is signed steering, Y throttle, Z brake.
 var controller: Callable
 var held_on_grid := false
+var power_factor := 1.0
+var corner_factor := 1.0
+var response_factor := 1.0
+var extra_drag := 0.0
+var wall_impact := 0.0
 var engine_voice := preload("res://audio/engine_voice.gd").new()
 var engine_volume := 0.7
 var engine_throttle := 0.0
@@ -46,6 +51,7 @@ func steering_input() -> float:
 	return signf(command) * pow(absf(command), 1.0 / stick_sensitivity)
 
 func _physics_process(dt: float) -> void:
+	wall_impact = 0.0
 	if held_on_grid:
 		engine_throttle = 0.0 if controller.is_valid() else Input.get_action_strength("throttle") * 0.58
 		engine_brake = 0.0
@@ -68,6 +74,7 @@ func _physics_process(dt: float) -> void:
 		for index in get_slide_collision_count():
 			var normal := get_slide_collision(index).get_normal()
 			var impact := -incoming.dot(normal)
+			wall_impact = maxf(wall_impact, impact)
 			if impact > 0.0:
 				velocity = velocity.slide(normal) * (1.0 - clampf(impact * 0.025, 0.0, 0.35))
 		# The front wheels can scrub the nose away from a wall under power.
@@ -121,8 +128,8 @@ func drive_step(dt: float, command: float, gas: float, brake: float, grass: bool
 	var speed := maxf(0.0, velocity.dot(forward))
 	var fraction := clampf(speed / setup.top_speed_mps, 0.0, 1.0)
 	var grip := setup.grass_grip if grass else 1.0 - 0.22 * kerb_contact
-	var drag := setup.rolling_drag_mps2 + 1.4 * kerb_contact + (speed * 0.30 if grass else 0.0)
-	var thrust := gas * (1.0 - brake) * setup.drive_mps2 * (1.0 - 0.75 * fraction * fraction) * grip
+	var drag := setup.rolling_drag_mps2 + extra_drag + 1.4 * kerb_contact + (speed * 0.30 if grass else 0.0)
+	var thrust := gas * (1.0 - brake) * setup.drive_mps2 * power_factor * (1.0 - 0.75 * fraction * fraction) * grip
 	# Blend from natural lift-off to full pedal braking across the trigger's travel.
 	var lift := 1.0 - gas
 	var retardation := lerpf(setup.lift_off_mps2 * lift * lift, setup.brake_mps2, brake)
@@ -133,8 +140,8 @@ func drive_step(dt: float, command: float, gas: float, brake: float, grass: bool
 
 	var steering_fraction := clampf(speed / setup.steering_reference_mps, 0.0, 1.0)
 	var angle := deg_to_rad(lerpf(setup.low_speed_angle_deg, setup.high_speed_angle_deg, steering_fraction))
-	var desired_yaw := speed * tan(angle * steering) / setup.wheelbase_m
-	var grip_limit := setup.cornering_accel_mps2 * grip / maxf(speed, 1.0)
+	var desired_yaw := speed * tan(angle * steering) * response_factor / setup.wheelbase_m
+	var grip_limit := setup.cornering_accel_mps2 * grip * corner_factor / maxf(speed, 1.0)
 	var excess := absf(desired_yaw) - grip_limit
 	if excess > 0.0:
 		# Turning harder than the rear tyres can hold: the tail steps out and the

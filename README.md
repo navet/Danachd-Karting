@@ -17,15 +17,27 @@ The Mac alpha uses an ad-hoc signature and has no Apple notarisation. macOS may 
 
 To play from source, open [project.godot](project.godot) in **Godot 4.8** with the Forward+ renderer and press **F5**.
 
-For a first race, choose **Single Race → Start race**. Hold **W**, **↑** or **RT** while the red lights fill. The kart launches on green.
+**New in the source build** — Choose **Start Career** for your first Larkhall club meeting or **Quick Drive** for standalone driving. The downloadable v0.3 alpha predates the career, shared garage and new menus.
 
-| From the [main menu](art/previews/title.png) | What to try |
+| [Main menu](art/previews/title.png) | [Career paddock](art/previews/career-paddock.png) |
+| --- | --- |
+| ![The five main menu choices with Start Career highlighted](art/previews/title.png) | ![Larkhall qualifying, final options and kart condition](art/previews/career-paddock.png) |
+
+## Your first club meeting
+
+1. Open **Start Career**. Set the final to 3, 5 or 8 laps and choose Rookie, Club or Expert. Try **Practice** before paying for the meeting. Choose **Pause → End practice** to return.
+2. **Start qualifying** pays £140 for both sessions. Hold **W**, **↑** or **RT** as the lights fill. Your best valid lap from two flying laps decides your final grid position.
+3. Choose **Back to paddock**. Check [who starts alongside you](art/previews/club-paddock-0.png), visit the [Garage](#kart-garage) or go straight to the final. **Continue Career** restores your next session after quitting. Leaving a session early restarts that session on return.
+4. Finish the final without a penalty for a £60 sponsor bonus. Check the [results](art/previews/club-session-1.png) and team finances. **New meeting** keeps your kart, condition and budget. This build supports repeatable meetings. Championship points follow in 7F.
+
+## Quick Drive
+
+| From [Quick Drive](art/previews/quick-drive.png) | What to try |
 | --- | --- |
 | [Single Race](#single-race) | Start fifth in an eight-kart race. The default is five laps on Club difficulty. |
 | [Race Weekend](#race-weekend) | Qualify, race two heats and start the final from your earned grid position. |
-| [AI Practice](#ai-practice) | Follow the blue Bambino or switch to its camera to see the driver's inputs. |
+| [Practice](#practice) | Drive solo, follow the blue Bambino or watch the AI drive. |
 | [Time Trial](#time-trial) | Choose a layout and class, set a personal best and chase the saved ghost. |
-| [Driver garage](#driver-garage) | Change your name, number and helmet colours. |
 
 ## Controls
 
@@ -39,7 +51,7 @@ For a first race, choose **Single Race → Start race**. Hold **W**, **↑** or 
 | Watch AI in practice or toggle the Time Trial ghost | G | X |
 | Recover in a race (+2 s), delete the current qualifying lap or reset in practice and Time Trial | R | Y |
 | [Pause](art/previews/pause.png) / resume | Esc | Menu |
-| Open kart handling | F3 | Menu → Kart handling |
+| Open kart handling in practice or Time Trial | F3 | Menu → Kart handling |
 
 ## Single Race
 
@@ -61,7 +73,7 @@ On [Larkhall Track A](art/previews/paddock.png), seven AI drivers compete for sp
 
 Select [Race Weekend](art/previews/weekend-setup.png) for a Larkhall meeting with eight Bambinos. Choose **3, 5 or 8 laps** for each heat and the final. The default is five laps on Club difficulty.
 
-1. **Free practice** is optional. Follow the blue kart, then choose **Pause → End practice** when you are ready.
+1. **Practice** is optional. Choose Solo, With AI or Watch AI, then choose **Pause → End practice** when you are ready.
 2. **Qualifying** gives you a run-up and two flying laps in clear air. Your fastest valid lap sets the Heat 1 grid. A recovery during a timed lap deletes that attempt. With no valid time you start behind the timed drivers. If you finish early, the [live camera](art/previews/qualifying-live.png) follows the remaining qualifiers.
 3. **Heat 1** sets the starting order for Heat 2. The same two-second recovery penalty applies as in Single Race.
 4. **Heat 2** completes the final grid. Add your finishing positions from both heats. The lowest total starts first, with qualifying order breaking ties.
@@ -73,11 +85,15 @@ Select [Race Weekend](art/previews/weekend-setup.png) for a Larkhall meeting wit
 
 Choose **Weekend standings** after a session to see the next grid. Reopen **Race Weekend** after quitting to resume. One meeting is saved in `user://settings_weekend.cfg`. Leaving mid-session takes you back to the start of that session. Starting a session in **New weekend** replaces the saved meeting.
 
-## AI Practice
+## Practice
 
-Accelerate from the [practice grid](art/previews/ai-grid.png) to release the blue kart. Both karts use the same driving physics. You can pass through each other while practising. Tyre walls, kerbs and grass still affect the kart.
+Open [Practice](art/previews/practice.png) from Quick Drive, the career paddock or Race Weekend before qualifying. All three options use a Bambino on Larkhall Track A. Practice is free, causes no wear and keeps session times separate from Time Trial records and ghosts.
 
-Press **G** or **Xbox X** to watch the AI. Your kart brakes to a stop while the camera follows the blue kart. Look for the pedal bar turning red under braking and the white marker showing steering input. Press again to take over your kart, or use **R / Y** to line up both karts again.
+- **[Solo](art/previews/practice-solo.png)** puts you on an empty track to work on setup or braking points.
+- **With AI** starts the blue kart when you accelerate. You can follow or pass without kart contact.
+- **Watch AI** starts immediately on the blue kart's camera. Watch the pedal bar turn red under braking and the white marker show steering input.
+
+In either AI mode, press **G / Xbox X** to switch between driving and watching. **R / Xbox Y** resets to the selected mode. **Pause → End practice** returns to Quick Drive, your paddock or the weekend grid.
 
 | Following the blue kart | Watching the AI brake |
 | --- | --- |
@@ -85,7 +101,7 @@ Press **G** or **Xbox X** to watch the AI. Your kart brakes to a stop while the 
 
 ## Time Trial
 
-Choose **Time Trial → Start Time Trial** to drive. To change the combination, move down to **Layout** or **Class** and press left or right. Each combination has its own personal best and ghost. Single Race and AI Practice keep these records intact.
+Choose **Quick Drive → Time Trial → Start Time Trial** to drive. To change the combination, move down to **Layout** or **Class** and press left or right. Each combination has its own personal best and ghost. Single Race and Practice keep these records intact.
 
 | Track log | Alternate layout and class |
 | --- | --- |
@@ -99,7 +115,30 @@ The aqua ghost replays your fastest recorded valid lap without collisions. Toggl
 
 ![The #42 chasing its recorded 1:18.184 lap beyond the timing bridge](art/previews/pb-ghost.png)
 
-## Driver garage
+## Kart garage
+
+Open **Garage** from the main menu or paddock. You start with **£1,000**, a Bambino and a sealed Blue Tag Comer C50. Highlight a component to change the 3D view. Left and right adjust tyre pressure and rear width. Setup changes save immediately. Purchases show the remaining balance before you confirm.
+
+| Kart condition | [Engine comparison](art/previews/engines.png) |
+| --- | --- |
+| ![The Bambino in the workshop with engine, tyre and chassis condition](art/previews/kart-garage.png) | ![Blue Tag C50 and Green Tag C50G alongside a rear view of the kart](art/previews/engines.png) |
+
+**Engines** records your best valid Larkhall Track A lap from completed competitive sessions for each tag. The Green Tag C50G costs £720. Both start with equal power and keep their own service condition. Fitting an owned engine is free. Servicing restores acceleration, fresh tyres restore grip and chassis repairs restore steering response.
+
+**Budget & sponsors** shows the [last ten transactions](art/previews/budget.png). Earn the sponsor payment by finishing a Single Race or the weekend final without penalties. Family funds and podium bonuses also arrive at the finish.
+
+| Event | Entry | Family | Sponsor | P1 / P2 / P3 |
+| --- | ---: | ---: | ---: | ---: |
+| Single Race | £35 | £20 | £15 | £12 / £8 / £4 |
+| Club meeting or Race Weekend | £140 | £100 | £60 | £30 / £20 / £10 |
+
+The weekend fee covers qualifying, both heats and the final. A pause-menu restart or resuming the same weekend keeps the entry. **Race again** buys a new entry. Below £140, choose **Budget & sponsors → Skip a round** for £150 in family funding.
+
+The game saves wear and impact damage with each competitive result. Time Trial and Practice use your current Bambino without fees or extra wear. The Honda Cadet preview has its own free trial tune. Competitive driving uses the club setup with the garage adjustments. Your F3 tune returns for solo driving.
+
+Your wallet, parts, career and standalone weekend share `user://settings_weekend.cfg`. Each meeting keeps its own grid and paid entry. An unfinished v0.3 meeting carries over to Quick Drive with its entry paid. Back up this file before switching back to v0.3, which only saves the standalone weekend.
+
+## Garage → Driver profile
 
 Set your race number from **1 to 99** and choose the helmet shell and stripe colours. Use **View rear** to check the number on the helmet. **Save profile** applies the changes across modes. **Cancel** discards the preview. Changing your identity keeps your lap records.
 
@@ -129,7 +168,7 @@ Open [Settings](art/previews/settings.png) from the title, Track log or pause me
 | --- | --- |
 | ![Front view of the orange Bambino and driver](art/previews/kart.png) | ![Rear view of the exposed engine, axle and chassis](art/previews/engine.png) |
 
-See the [roadmap and playtest checklist](ROADMAP.md) for milestone 6D. [AGENTS.md](AGENTS.md) covers the project structure, Blender asset pipeline and Godot CLI tests. Rebuild the engine loops with `python art/source/build_engine_audio.py` and reimport in Godot.
+See the [roadmap and playtest checklist](ROADMAP.md) for milestone 7E. [AGENTS.md](AGENTS.md) covers the project structure, Blender asset pipeline and Godot CLI tests. Rebuild the engine loops with `python art/source/build_engine_audio.py` and reimport in Godot.
 
 Game settings, driver details and handling overrides are stored in `user://settings.cfg`, `user://settings_driver.cfg` and `user://handling.cfg`. The original Track A Bambino record and replay share `user://larkhall_track_a_pb.cfg`. Other layout and class combinations use separate files.
 
@@ -159,6 +198,7 @@ foreach ($script in 'capture', 'capture_menus', 'capture_practice', 'capture_rac
     & $godot --path . --fixed-fps 60 --script "res://art/source/$script.gd" -- $out
     if ($LASTEXITCODE -ne 0) { throw "Screenshot capture failed in $script" }
 }
+& $godot --path . --fixed-fps 60 --script res://art/source/capture_weekend.gd -- $out --career
 ```
 
 </details>

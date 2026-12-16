@@ -1,6 +1,6 @@
 # HMT Karting development roadmap
 
-**Milestone 6D is ready for driver review.** Press F5 in Godot 4.8 and choose **Race Weekend**. For a short test, choose three laps on Club difficulty. Adjust the two-stroke sound in **Settings → Engine volume**.
+**Milestone 7E is ready for driver review in the source build.** Press F5 in Godot 4.8 and choose **Start Career**. Try a three-lap club meeting, then quit after qualifying and check **Continue Career**. Standalone modes are under **Quick Drive**.
 
 ## Play
 
@@ -22,7 +22,7 @@ $godot = 'D:\Dev\Godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_conso
 | Recover in a race (+2 s), delete the current qualifying lap or reset in practice and Time Trial | R | Y |
 | Watch AI / return to kart in practice, toggle ghost in Time Trial | G | X |
 | Pause or resume | Esc | Menu |
-| Open handling settings | F3 | Menu → Kart handling |
+| Open handling settings in practice or Time Trial | F3 | Menu → Kart handling |
 
 ### Tune the kart
 
@@ -127,7 +127,7 @@ Godot 4.7.2 passed 71 automated checks, including three consecutive timed laps. 
 
 - [x] Stage the player's Bambino and seven individually numbered, coloured opponents on the [staggered grid](art/previews/race-grid.png). AI drivers look ahead, brake for traffic, commit to passes and defend corner entries.
 - [x] Resolve [kart contact](art/previews/race-pack.png) after the eight physics steps. Rejoin at the last valid gate with 1.5 seconds of protection, extended while another kart is too close. Blocked AI drivers recover after 2.5 seconds without progress.
-- [ ] **Driver review.** Try a side-by-side start, follow into the first complex and pass on the straight. Check for crowding, contact strength and space to rejoin. AI Practice remains a separate non-contact mode.
+- [ ] **Driver review.** Try a side-by-side start, follow into the first complex and pass on the straight. Check for crowding, contact strength and space to rejoin. Practice with AI remains non-contact.
 
 ### 6C — Single Race
 
@@ -151,10 +151,39 @@ Godot 4.7.2 passed 71 automated checks, including three consecutive timed laps. 
 
 ## 7. Owner-driver garage
 
-- [ ] **7A** Inspect the owned kart, components and condition in a 3D garage.
-- [ ] **7B** Compare sealed Blue Tag and Green Tag Comer engines, tyres, servicing and class-legal setup choices. Use measured pace to calibrate performance, starting with equal nominal output.
-- [ ] **7C** Build a shared GBP wallet and garage for every mode. Budget for family funding, entry fees, sponsor goals and modest results bonuses. Test purchases and rewards across reloads.
-- [ ] **7D** Activate career finances with tyre wear, servicing and repairs from the first meeting. Keep solo practice free in owned karts. Allow skipping a round to recover funds. Restrict competitive setups to class rules.
+- [x] **7A** Inspect the owned Bambino in a [3D workshop](art/previews/kart-garage.png). Selecting tyres, chassis and engine changes the viewing angle. Condition bars show service, tread and chassis condition.
+- [x] **7B** [Compare sealed engines](art/previews/engines.png). Start both at equal output and record the best valid competitive Track A lap for each fitted engine. Keep separate service condition, three pressure choices and 1060, 1080 or 1100 mm rear width. Lock the competitive setup to club defaults plus garage choices.
+- [x] **7C** Save one [GBP budget](art/previews/budget.png), equipment and weekend together. The [payment table](README.md#kart-garage) covers entries, family funding, the penalty-free sponsor target and podium bonuses. Validate purchases, rewards, failed writes and v0.3 migration.
+- [x] **7D** Apply wear at classification from the first qualifying session. Keep practice and Time Trial free. Below £140, skipping one round earns £150. A skipped round counts in the budget history. Season standings arrive in milestone 9.
+
+Godot 4.8 passed import, the 180-frame startup check and 238/238 automated checks, including a full three-lap Club race, simulated keyboard and Xbox navigation, weekend reloads and the low-budget practice path. Reviewed the garage, purchase confirmation, ledger, event entry and qualifying HUD in Forward+. Physical controller and driving feel checks remain open.
+
+### Balance assumptions
+
+The game uses a £1,000 starting budget. The £720 engine, £161 tyres and £140 meeting are rounded game estimates informed by [KartStore's C50 listing](https://www.kartstore.uk/shop.cfm?cat=1744), [Kart Parts UK's Bambino tyres](https://www.kartpartsuk.com/products/tyres/le-cont/le-cont-msa-bambino-tyres) and a [historical Larkhall entry listing](https://www.kartdirectory.co.uk/circuits/larkhall/). The in-game gearing of 10T front and 80T rear and the width limit draw on the [UK Kart Series Bambino regulations](https://d2ipamgw7obzgz.cloudfront.net/uploads/uploaded_files/c4bac562-463d-49b7-8112-b0c7600d9a43/COMER%20Bambino%20REGS%202023.pdf). These settings describe this game's club class.
+
+Each classified lap uses two tyre condition points and one engine point. Chassis wear is 0.4 points per lap rounded up per session, plus three points per hard impact. A service costs £110. Chassis repairs cost £15 plus £2 per missing point. Wear rates, handling effects, servicing, rewards and single-race fees are provisional game values. Collect comparable laps before changing relative engine performance.
+
+### Review in four steps
+
+- [ ] **7A** Navigate the garage with keyboard and Xbox hardware. Inspect the rear axle, tyres and motor, then cancel a purchase and confirm the balance stays the same.
+- [ ] **7B** Try two runs through the banked hairpin at the same braking point. Change only pressure or width. Record the device and how the turn-in and exit feel. Compare tagged laps with matching setup and condition.
+- [ ] **7C** Finish a three-lap Single Race and compare the results receipt with the ledger after relaunch. Try a penalty-free finish and one recovery.
+- [ ] **7D** Start a weekend with free practice, then qualify and quit. Resume without a second fee. Check wear between heats, repair the kart and verify the final payout. Report how often repairs and tyres feel necessary.
+
+### 7E — Connected paddock
+
+- [x] Share one [Practice menu](art/previews/practice.png) across Quick Drive, the paddock and Race Weekend. Start alone in Solo, accelerate to start With AI or follow the blue kart immediately in Watch AI. Session times stay separate from Time Trial. Godot 4.8 passed 270/270 checks after this change, including simulated keyboard and Xbox navigation, camera resets and returning to each menu.
+- [x] Lead with Start Career or Continue Career on the [launch screen](art/previews/title.png). Group the four standalone modes under [Quick Drive](art/previews/quick-drive.png). Combine driver customisation and kart setup in Garage.
+- [x] Run a repeatable Larkhall meeting from the [paddock](art/previews/career-paddock.png). Two flying laps set the grid for a 3, 5 or 8 lap final. Carry progress through practice, setup changes and relaunch. Keep the standalone weekend and its heats separate.
+- [x] Godot 4.8 passed import, 180 frames of startup and 259/259 checks, including simulated keyboard and Xbox input. In Forward+, an automated driver qualified P1, reloaded the grid and won the three-lap Club final. The [paddock after the final](art/previews/club-paddock-1.png) showed £1,050 from £1,000 after the £140 fee and £190 payout.
+- [ ] **Driver review.** Use keyboard or Xbox to practise, qualify, change setup and return to the [final grid](art/previews/club-paddock-0.png). Check that the next action feels obvious. Finish, inspect the [payout](art/previews/club-session-1.png) and return to the paddock. Try Quick Drive without losing your career.
+
+### 7F–7H — Larkhall Club Championship
+
+- [ ] **7F** Link three qualifying-and-final meetings with recurring rivals and saved standings. Award 25, 18, 15, 12, 10, 8, 6 and 4 points in final order. Break ties by wins, next-best finishes and most recent result. Completing the season earns progression regardless of position.
+- [ ] **7G** Show race targets, compare results with nearby rivals, recommend maintenance and quote combined work. Make missed rounds cost championship points while retaining family support.
+- [ ] **7H** Celebrate podiums and the title, record career achievements and present season stats. Refine transitions, ambience and menu sounds.
 
 ## 8. Crail, Fife
 

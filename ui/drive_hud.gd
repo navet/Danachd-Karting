@@ -170,9 +170,9 @@ func draw_instruments(margin: float, vehicle: PlayerKart, watching: bool) -> voi
 				map_kart(entry.body, entry.colour)
 	if sprint and sprint.live_driver:
 		map_kart(vehicle, sprint.live_driver.colour)
-	else:
+	elif not watching:
 		map_kart(kart, ACCENT)
-	if practice:
+	if practice and practice.rival:
 		map_kart(practice.rival, RIVAL)
 	label(Vector2(8, 139), "1.14 KM", 10, PAPER, true)
 
@@ -186,10 +186,10 @@ func draw_instruments(margin: float, vehicle: PlayerKart, watching: bool) -> voi
 
 	var controls := "LS   Steer     RT   Accelerate     LT   Brake     Y   Reset     Menu   Pause" if pad_active else "WASD / Arrows   Drive       R   Reset       F3   Tune       Esc   Pause"
 	if sprint:
-		controls = controls.replace("Reset", "Recover (lap deleted)" if sprint.qualifying else "Recover (+2s)")
+		controls = controls.replace("F3   Tune       ", "").replace("Reset", "Recover (lap deleted)" if sprint.qualifying else "Recover (+2s)")
 		if sprint.player.finished:
 			controls = "Menu   Pause" if pad_active else "Esc   Pause"
-	if practice:
+	if practice and practice.rival:
 		var switch := "X" if pad_active else "G"
 		if watching:
 			controls = switch + "   Return to kart      " + ("Y   Reset     Menu   Pause" if pad_active else "R   Reset     Esc   Pause")
@@ -218,8 +218,12 @@ func map_kart(body: PlayerKart, colour: Color) -> void:
 	draw_circle(at, 3.6, colour, true, -1, true)
 
 func draw_practice() -> void:
+	if not practice.rival:
+		draw_rect(Rect2(0, 86, 226, 30), INK)
+		label(Vector2(12, 107), "SOLO PRACTICE", 14, ACCENT, true)
+		return
 	draw_rect(Rect2(0, 86, 226, 108 if practice.pilot.started else 79), INK)
-	label(Vector2(12, 107), "AI PRACTICE    /    #%d" % practice.number, 14, RIVAL, true)
+	label(Vector2(12, 107), "BLUE KART   #%d" % practice.number, 13, RIVAL, true)
 	if not practice.pilot.started:
 		label(Vector2(12, 132), "Follow the blue kart", 16, PAPER, true)
 		label(Vector2(12, 153), "Accelerate to start", 14, MUTED)

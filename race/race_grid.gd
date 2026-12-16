@@ -2,6 +2,7 @@ extends Node
 
 const Pilot = preload("res://kart/pack_driver.gd")
 const PLAYER_SLOT := 4
+const CONTACT_TRANSFER := 0.56
 const NUMBERS := [7, 23, 11, 88, 0, 16, 55, 31]
 const NAMES := ["M. Reid", "E. Fraser", "K. MacLeod", "A. Scott", "", "J. Bell", "L. Ross", "S. Grant"]
 const COLOURS := ["159eff", "ed2349", "ffd42a", "7746de", "ff6715", "14cc99", "f142a0", "c1ea29"]
@@ -54,8 +55,9 @@ var field: Array[Entry] = []
 var player: Entry
 var contacts := 0
 var player_layer: int
-var player_speed: float
-var player_drive: float
+var previous_setup: KartSetup
+var impacts := 0
+var impact_cooldown := 0.0
 var start_order: Array = []
 var qualifying := false
 
@@ -67,10 +69,8 @@ func build_grid(session: Node3D, pace: float) -> void:
 	race = session
 	process_physics_priority = 2 # Resolve the field after all eight kart steps.
 	player_layer = race.kart.collision_layer
-	player_speed = race.kart.setup.top_speed_mps
-	player_drive = race.kart.setup.drive_mps2
-	race.kart.setup.top_speed_mps = race.trial.bambino_speed
-	race.kart.setup.drive_mps2 = race.trial.bambino_drive
+	previous_setup = race.kart.setup
+	race.kart.setup = preload("res://kart/club_setup.tres").duplicate()
 	race.timing.set_physics_process(false)
 	race.get_node("Ghost").set_physics_process(false)
 	race.get_node("Ghost").hide()
@@ -120,6 +120,8 @@ func pose(index: int, side: float) -> Transform3D:
 
 func stage() -> void:
 	contacts = 0
+	impacts = 0
+	impact_cooldown = 0
 	for entry in field:
 		entry.grid_index = entry.slot if start_order.is_empty() else start_order.find(entry.slot)
 		var i := start_station(entry)
@@ -149,7 +151,14 @@ func release_grid() -> void:
 	for entry in field:
 		entry.body.held_on_grid = false
 
+func register_impact(speed: float) -> void:
+	if not player.finished and impact_cooldown <= 0 and speed > 2.5:
+		impacts += 1
+		impact_cooldown = 0.6
+
 func update_pack(dt: float) -> void:
+	impact_cooldown -= dt
+	register_impact(player.body.wall_impact)
 	if qualifying:
 		for entry in field:
 			if not entry.finished:
@@ -162,8 +171,11 @@ func update_pack(dt: float) -> void:
 			var other := field[j]
 			if other.finished or entry.protection > 0 or other.protection > 0:
 				continue
+			var before := player.body.velocity
 			if resolve_contact(entry.body, other.body):
 				contacts += 1
+				if entry == player or other == player:
+					register_impact(before.distance_to(player.body.velocity) / CONTACT_TRANSFER)
 	for entry in field:
 		if not entry.finished:
 			entry.locate()
@@ -206,7 +218,7 @@ static func resolve_contact(a: PlayerKart, b: PlayerKart) -> bool:
 	b.move_and_collide(push)
 	var closing := (a.velocity-b.velocity).dot(normal)
 	if closing > 0:
-		var impulse := normal*closing*0.56
+		var impulse := normal*closing*CONTACT_TRANSFER
 		a.velocity = (a.velocity-impulse).limit_length(a.setup.top_speed_mps)
 		b.velocity = (b.velocity+impulse).limit_length(b.setup.top_speed_mps)
 	return true
@@ -215,8 +227,7 @@ func finish() -> void:
 	race.kart.held_on_grid = false
 	race.kart.show()
 	race.kart.collision_layer = player_layer
-	race.kart.setup.top_speed_mps = player_speed
-	race.kart.setup.drive_mps2 = player_drive
+	race.kart.setup = previous_setup
 	race.track.select_direction(race.trial.layout_id == "larkhall_reverse")
 	race.timing.set_physics_process(true)
 	race.get_node("Ghost").set_physics_process(true)

@@ -65,7 +65,7 @@ func save() -> void:
 
 func apply_to_race(race: Node) -> void:
 	race.kart.engine_volume = values.engine * 0.1
-	if race.practice:
+	if race.practice and race.practice.rival:
 		race.practice.rival.engine_volume = race.kart.engine_volume
 	race.kart.stick_sensitivity = (50 + 10 * values.sensitivity) / 100.0
 	for action in ["steer_left", "steer_right"]:

@@ -13,6 +13,10 @@ var driver: DriverProfile
 const LOG_RECTS := [Rect2(858, 637, 374, 64), Rect2(48, 637, 122, 64), Rect2(188, 637, 145, 64),
 	Rect2(808, 359, 398, 52), Rect2(808, 418, 398, 52)]
 var trial: RefCounted
+var balance := 0
+var quick_drive := false
+var career: RefCounted
+var weekend_label := ""
 var warning := ""
 
 var log_open := false
@@ -30,9 +34,13 @@ func system_face(names: PackedStringArray, weight: int) -> Font:
 	face.font_names = names
 	return face if not face.get_rids().is_empty() else ThemeDB.fallback_font
 
-func prepare(race: Node3D, show_log: bool) -> void:
+func prepare(race: Node3D, show_log: bool, quick := false) -> void:
 	driver = race.driver
 	trial = race.trial
+	quick_drive = quick
+	career = race.weekend.career
+	weekend_label = "Qualifying, two heats and a final" if not race.weekend.started else race.weekend.next_session()
+	balance = race.weekend.owner.data.cash
 	warning = ""
 	log_open = show_log
 	selected = 0
@@ -118,30 +126,46 @@ func _draw() -> void:
 		draw_title()
 
 func title_rect(index: int) -> Rect2:
-	return Rect2(53, 329 + index*42, 365, 41)
+	return Rect2(53, 320 + index*54, 421, 50)
 
 func draw_title() -> void:
 	fade(Rect2(0, 0, 720, 720), Color("001829"), Color("00182900"))
 	fade(Rect2(0, 0, 568, 720), Color("001c33f0"), Color("001c3300"))
-	fade(Rect2(0, 532, 1280, 188), Color("031d3300"), Color("031d3388"), true)
+	fade(Rect2(0, 496, 1280, 135), Color("031d3300"), Color("031d3388"), true)
 	draw_texture_rect(LIGHT_CREST, Rect2(58, 46, 144, 66), false)
 	text_at(218, 90, "HMT RACING", 18, PAPER, heavy, 0.16, 3)
-	text_at(51, 233, "HMT", 109, PAPER, heavy, 0.2, -7)
-	text_at(52, 311, "KARTING", 85, ORANGE, heavy, 0.2, -5)
+	if quick_drive:
+		text_at(51, 206, "QUICK", 90, PAPER, heavy, 0.2, -5)
+		text_at(52, 284, "DRIVE", 90, ORANGE, heavy, 0.2, -5)
+	else:
+		text_at(51, 206, "HMT", 109, PAPER, heavy, 0.2, -7)
+		text_at(52, 284, "KARTING", 85, ORANGE, heavy, 0.2, -5)
 	var box := title_rect(selected)
 	var cut := Vector2(15, 0)
 	draw_colored_polygon([box.position + cut, Vector2(box.end.x, box.position.y), box.end - cut, Vector2(box.position.x, box.end.y)], ORANGE)
-	arrow(Vector2(378, box.get_center().y))
-	draw_rect(Rect2(58, 630, 1164, 1), Color("ffffff66"))
-	text_at(58, 682, "LARKHALL", 21, PAPER, heavy, 0.12, 1)
-	var layout: String = "TRACK A    /    FOLLOW THE BLUE KART" if selected == 1 else "%s    /    %.2f KM" % [trial.layout_name().to_upper(), LarkhallTrack.LAP_METRES / 1000]
-	if selected == 2:
-		layout = "TRACK A    /    EIGHT KARTS"
-	elif selected == 3:
-		layout = "TRACK A    /    RACE WEEKEND"
-	text_at(233, 682, layout, 16, PAPER, bold, 0, 2)
-	draw_string(bold, Vector2(748, 682), "BAMBINO" if selected in [1, 2, 3] else trial.class_label().to_upper(), HORIZONTAL_ALIGNMENT_RIGHT, 367, 18, PAPER)
-	text_at(1145, 683, "#%d" % driver.number, 29, ORANGE, heavy, 0.15, -1)
+	arrow(Vector2(433, box.get_center().y))
+	draw_rect(Rect2(0, 622, 1280, 98), NAVY)
+	draw_rect(Rect2(0, 622, 1280, 4), ORANGE)
+	var heading := "LARKHALL    /    CLUB MEETING"
+	var detail_text := "Start your first race day in the paddock"
+	match career.stage:
+		career.Stage.READY: detail_text = "Next up    /    Qualifying   ·   2 flying laps"
+		career.Stage.QUALIFYING: detail_text = "Resume qualifying    /    Entry paid"
+		career.Stage.FINAL: detail_text = "Final    /    Starting P%d   ·   %d laps" % [career.position(), career.laps]
+		career.Stage.FINISHED: detail_text = "Meeting complete    /    Finished P%d" % career.position()
+	if quick_drive:
+		heading = "QUICK DRIVE    /    LARKHALL"
+		detail_text = ["%s   ·   %s   ·   Personal best & ghost" % [trial.layout_name(), trial.class_label()],
+			"Solo   ·   With AI   ·   Watch AI", "Start P5 against seven rivals   ·   £%d entry" % preload("res://race/owner.gd").SINGLE,
+			weekend_label, "Return to the main menu"][selected]
+	elif selected:
+		heading = ["", "QUICK DRIVE", "GARAGE", "SETTINGS", "QUIT GAME"][selected]
+		detail_text = ["", "Time trials, practice, single races and full weekends",
+			"Kart setup, driver profile and team finances", "Display, sound, camera and controller", "Close HMT Karting"][selected]
+	text_at(60, 660, heading, 14, PALE, bold, 0, 2)
+	text_at(59, 692, detail_text if warning.is_empty() else warning, 22, PAPER, bold)
+	draw_string(bold, Vector2(740, 660), driver.driver_name.to_upper() + "    /    #" + str(driver.number), HORIZONTAL_ALIGNMENT_RIGHT, 474, 15, PALE)
+	draw_string(heavy, Vector2(930, 694), "£%d" % balance, HORIZONTAL_ALIGNMENT_RIGHT, 284, 26, PAPER)
 
 func draw_log() -> void:
 	# Leave a window onto the live track between the header and footer.

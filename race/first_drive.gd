@@ -8,6 +8,7 @@ var practice: Node
 var sprint: Node
 var weekend: RefCounted
 var in_weekend := false
+var in_career := false
 
 @onready var track: LarkhallTrack = $Larkhall
 @onready var kart: PlayerKart = $Kart
@@ -46,7 +47,11 @@ func _physics_process(_dt: float) -> void:
 func begin_sprint(laps: int, difficulty: int) -> void:
 	sprint = preload("res://race/sprint.gd").new()
 	add_child(sprint)
-	if in_weekend:
+	if in_career:
+		weekend.career.configure(sprint)
+		laps = 2 if sprint.qualifying else weekend.career.laps
+		difficulty = weekend.career.level
+	elif in_weekend:
 		weekend.configure(sprint)
 		laps = 2 if sprint.qualifying else weekend.laps
 		difficulty = weekend.level
@@ -60,10 +65,10 @@ func end_sprint() -> void:
 		sprint.queue_free()
 		sprint = null
 
-func begin_practice() -> void:
+func begin_practice(mode: int) -> void:
 	practice = preload("res://race/ai_practice.gd").new()
 	add_child(practice)
-	practice.begin(self)
+	practice.begin(self, mode)
 
 func end_practice() -> void:
 	if practice:
@@ -73,6 +78,7 @@ func end_practice() -> void:
 		practice = null
 
 func restart() -> void:
+	weekend.owner.apply_to(kart, sprint != null or practice != null or trial.class_id == "bambino")
 	if sprint:
 		sprint.restart()
 		return

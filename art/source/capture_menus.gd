@@ -11,7 +11,14 @@ func capture() -> void:
 	root.add_child(race)
 	var menus = race.get_node("Overlay/Menus")
 	var out := OS.get_cmdline_user_args()[0]
-	for shot in ["title", "garage", "garage-rear", "track-log", "trial-options", "settings", "controller"]:
+	for shot in ["title", "quick-drive", "career-paddock", "kart-garage", "garage", "garage-rear", "track-log", "trial-options", "settings", "controller"]:
+		if shot == "quick-drive":
+			menus.quick_drive()
+		if shot == "career-paddock":
+			menus.leave_quick_drive()
+			menus.open_paddock()
+		if shot == "kart-garage":
+			menus.workshop.open(menus)
 		if shot == "garage":
 			menus.show_page(menus.Page.GARAGE)
 			menus.edit_field("shell", 3)
@@ -21,6 +28,9 @@ func capture() -> void:
 			menus.toggle_view()
 		if shot == "track-log":
 			menus.leave_garage(false)
+			menus.workshop.back(menus)
+			menus.open_title()
+			menus.quick_drive()
 			menus.show_page(menus.Page.TRACK_LOG)
 		if shot == "trial-options":
 			menus.rows[4].grab_focus()

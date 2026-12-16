@@ -14,6 +14,8 @@ var standings: Array[Entry] = []
 var countdown := 0.0
 var elapsed := 0.0
 var complete := false
+var settled := false
+var receipt := ""
 var notice := ""
 var notice_time := 0.0
 var bridge: Vector3
@@ -31,6 +33,8 @@ func begin(session: Node3D, length: int, level: int) -> void:
 	race.hud.sprint = self
 
 func restart() -> void:
+	settled = false
+	receipt = ""
 	live_driver = null
 	race.follow_camera.target = race.kart
 	for entry in field:

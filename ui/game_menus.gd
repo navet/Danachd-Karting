@@ -1,16 +1,23 @@
 extends Control
 
-enum Page { DRIVE, TITLE, TRACK_LOG, PAUSE, SETTINGS, HANDLING, GARAGE, CONTROLLER, RACE_SETUP, RESULTS, MEETING_SETUP, WEEKEND }
+enum Page { DRIVE, TITLE, TRACK_LOG, PAUSE, SETTINGS, HANDLING, GARAGE, CONTROLLER, RACE_SETUP, RESULTS, MEETING_SETUP, WEEKEND, WORKSHOP, QUICK_DRIVE, PADDOCK, PRACTICE }
+const Practice = preload("res://race/ai_practice.gd")
+var practice_parent := Page.QUICK_DRIVE
+var practice_row := 1
+var paddock := preload("res://ui/paddock.gd").new()
+const Career = preload("res://race/career.gd")
+var workshop := preload("res://ui/workshop.gd").new()
+var entry_error := ""
 const WeekendView = preload("res://ui/weekend_view.gd")
 const Sprint = preload("res://race/sprint.gd")
 var length_index := 1
 var level := 1
 var editor := preload("res://ui/driver_editor.gd").new()
-const INK := Color("#10282b")
-const PANEL := Color("#1b3738")
-const PAPER := Color("#fff5da")
+const INK := Color("#06283d")
+const PANEL := Color("#143e56")
+const PAPER := Color("#fffaf5")
 const ORANGE := Color("#ff883e")
-const MUTED := Color("#afc5bd")
+const MUTED := Color("#bfd0d5")
 
 var race: Node3D
 var settings: GameSettings
@@ -65,6 +72,12 @@ func _process(dt: float) -> void:
 
 func frame_kart() -> void:
 	var kart: PlayerKart = race.kart
+	if page == Page.PADDOCK:
+		frame_showroom(kart.position + Vector3.UP*0.5, Vector3(0.82+0.08*sin(time*0.28),0.55,-0.86), 2.62, Vector2(918,274))
+		return
+	if page == Page.WORKSHOP:
+		workshop.frame(self, kart)
+		return
 	var focus := kart.position + Vector3.UP * 0.41
 	var angle := 0.77 + sin(time * 0.22) * 0.16
 	if page == Page.GARAGE:
@@ -85,9 +98,12 @@ func frame_showroom(focus: Vector3, offset: Vector3, height: float, at: Vector2)
 	showroom.global_position += (showroom.basis.x * shift.x - showroom.basis.y * shift.y) * height / 720
 
 func open_title() -> void:
+	if workshop.bay:
+		workshop.bay.hide()
 	race.end_sprint()
 	race.end_practice()
 	race.in_weekend = false
+	race.in_career = false
 	race.restart()
 	# Stage the kart by the first striped kerb while the simulation is paused.
 	var track: LarkhallTrack = race.track
@@ -103,17 +119,97 @@ func open_title() -> void:
 	time = 0.0
 	show_page(Page.TITLE)
 
-func start_practice() -> void:
-	race.begin_practice()
+func quick_drive(index := 0) -> void:
+	show_page(Page.QUICK_DRIVE)
+	rows[index].grab_focus()
+
+func leave_quick_drive() -> void:
+	show_page(Page.TITLE)
+	rows[1].grab_focus()
+
+func open_paddock(focus := "") -> void:
+	if race.weekend.damaged:
+		race_day.warning = "Save unreadable. Check the weekend file."
+		race_day.queue_redraw()
+		return
+	if race.weekend.career.stage == Career.Stage.NEW:
+		var problem: String = race.weekend.career_change("open")
+		if problem:
+			race_day.warning = problem
+			race_day.queue_redraw()
+			return
+	if race.in_career:
+		race.end_sprint()
+		race.end_practice()
+		race.in_career = false
+		race.restart()
+	race.get_node("Ghost").hide()
+	showroom.current = true
+	workshop.stage(self)
+	show_page(Page.PADDOCK)
+	for row in rows:
+		if row.text == focus:
+			row.grab_focus()
+			break
+
+func new_meeting() -> void:
+	entry_error = race.weekend.career_change("open")
+	if entry_error:
+		queue_redraw()
+	else:
+		open_paddock()
+
+func enter_club() -> void:
+	entry_error = ""
+	if race.weekend.career.stage == Career.Stage.READY:
+		entry_error = race.weekend.career_change("enter")
+	elif race.weekend.save_failed:
+		race.weekend.save()
+		if race.weekend.save_failed:
+			entry_error = "Save failed. Try again before racing."
+	if entry_error:
+		queue_redraw()
+		return
+	race.in_career = true
+	start_race()
+
+func open_practice() -> void:
+	practice_parent = page
+	practice_row = maxi(0, rows.find(get_viewport().gui_get_focus_owner()))
+	show_page(Page.PRACTICE)
+
+func leave_practice_menu() -> void:
+	show_page(practice_parent)
+	rows[practice_row].grab_focus()
+
+func start_practice(mode: Practice.Mode) -> void:
+	# Choosing Back must never replace an existing weekend or charge an entry.
+	if practice_parent == Page.MEETING_SETUP:
+		entry_error = race.weekend.start(Sprint.LENGTHS[length_index], level, true)
+		if entry_error:
+			queue_redraw()
+			return
+	race.in_weekend = practice_parent in [Page.MEETING_SETUP, Page.WEEKEND]
+	race.in_career = practice_parent == Page.PADDOCK
+	race.begin_practice(mode)
 	start_trial()
 
+func end_quick_practice() -> void:
+	open_title()
+	quick_drive(1)
+
 func start_race() -> void:
-	race.begin_sprint(Sprint.LENGTHS[length_index], level)
+	if not race.in_weekend and not race.in_career:
+		entry_error = race.weekend.transaction("single")
+		if not entry_error.is_empty():
+			queue_redraw()
+			return
+	if not race.sprint:
+		race.begin_sprint(Sprint.LENGTHS[length_index], level)
 	start_trial()
 
 func show_results() -> void:
-	if race.in_weekend:
-		race.weekend.record(race.sprint)
+	race.weekend.record(race.sprint, race.in_weekend, race.in_career)
 	show_page(Page.RESULTS)
 
 func weekend_menu() -> void:
@@ -125,19 +221,25 @@ func leave_weekend() -> void:
 	if page == Page.MEETING_SETUP and race.weekend.started:
 		show_page(Page.WEEKEND)
 	else:
-		show_page(Page.TITLE)
-		rows[3].grab_focus()
+		quick_drive(3)
 
-func enter_weekend(practice: bool = false) -> void:
+func enter_weekend() -> void:
+	entry_error = ""
 	if page == Page.MEETING_SETUP:
-		race.weekend.start(Sprint.LENGTHS[length_index], level)
-	elif race.weekend.save_failed:
-		race.weekend.save()
-	race.in_weekend = true
-	if practice:
-		start_practice()
+		entry_error = race.weekend.start(Sprint.LENGTHS[length_index], level)
 	else:
-		start_race()
+		entry_error = race.weekend.transaction("meeting")
+	if not entry_error.is_empty():
+		queue_redraw()
+		return
+	if race.weekend.save_failed:
+		race.weekend.save()
+		if race.weekend.save_failed:
+			entry_error = "Retry save before continuing"
+			queue_redraw()
+			return
+	race.in_weekend = true
+	start_race()
 
 func race_setup() -> void:
 	if race.sprint:
@@ -145,8 +247,7 @@ func race_setup() -> void:
 	show_page(Page.RACE_SETUP)
 
 func leave_setup() -> void:
-	show_page(Page.TITLE)
-	rows[2].grab_focus()
+	quick_drive(2)
 
 func change_race(key: String, step: int) -> void:
 	if key == "laps":
@@ -157,6 +258,8 @@ func change_race(key: String, step: int) -> void:
 	rows[2].text = "Difficulty                ‹   %s   ›" % Sprint.DIFFICULTIES[level]
 
 func start_trial() -> void:
+	if workshop.bay:
+		workshop.bay.hide()
 	race.restart()
 	race.kart.model.set_steer(0.0)
 	race.follow_camera.current = true
@@ -175,16 +278,19 @@ func open_settings() -> void:
 
 func leave_settings() -> void:
 	show_page(settings_parent)
-	var settings_row := { Page.TITLE: 4, Page.TRACK_LOG: 2, Page.PAUSE: 3 }
+	var settings_row := { Page.TITLE: 3, Page.TRACK_LOG: 2, Page.PAUSE: 3 }
 	rows[settings_row[settings_parent]].grab_focus()
 
 func open_handling() -> void:
+	if race.sprint:
+		return
 	page = Page.HANDLING
 	get_tree().paused = true
 	hide()
 	tuner.open_panel()
 
 func show_page(next: Page) -> void:
+	entry_error = ""
 	page = next
 	get_tree().paused = true
 	show()
@@ -194,52 +300,74 @@ func show_page(next: Page) -> void:
 		row.queue_free()
 	rows.clear()
 	setting_labels.clear()
-	race_day.visible = page in [Page.TITLE, Page.TRACK_LOG]
+	race_day.visible = page in [Page.TITLE, Page.TRACK_LOG, Page.QUICK_DRIVE]
 	column.visible = not race_day.visible
 	if race_day.visible:
-		race_day.prepare(race, page == Page.TRACK_LOG)
+		race_day.prepare(race, page == Page.TRACK_LOG, page == Page.QUICK_DRIVE)
 	match page:
 		Page.TITLE:
 			frame_kart()
+			add_button("Start Career" if race.weekend.career.stage == Career.Stage.NEW else "Continue Career", open_paddock)
+			add_button("Quick Drive", quick_drive)
+			add_button("Garage", workshop.open.bind(self))
+			add_button("Settings", open_settings)
+			add_button("Quit Game", get_tree().quit)
+		Page.PADDOCK:
+			paddock.build(self)
+			frame_kart()
+		Page.QUICK_DRIVE:
+			frame_kart()
 			add_button("Time Trial", show_page.bind(Page.TRACK_LOG))
-			add_button("AI Practice", start_practice)
+			add_button("Practice", open_practice)
 			add_button("Single Race", race_setup)
 			add_button("Race Weekend", weekend_menu)
-			add_button("Settings", open_settings)
-			add_button("Driver garage", show_page.bind(Page.GARAGE))
-			add_button("Quit Game", get_tree().quit)
+			add_button("Back", leave_quick_drive)
+		Page.PRACTICE:
+			for mode in Practice.Mode.values():
+				add_button(Practice.LABELS[mode], start_practice.bind(mode)).focus_entered.connect(queue_redraw)
+			add_button("Back", leave_practice_menu).focus_entered.connect(queue_redraw)
+		Page.WORKSHOP:
+			workshop.build(self)
+			frame_kart()
 		Page.WEEKEND:
 			if race.weekend.orders.size() < 4:
-				add_button("Start " + race.weekend.next_session(), enter_weekend)
+				var fee := "" if race.weekend.owner.data.paid else "   £%d" % race.weekend.owner.WEEKEND
+				add_button("Start " + race.weekend.next_session() + fee, enter_weekend)
 			if race.weekend.orders.is_empty():
-				add_button("Free practice", enter_weekend.bind(true))
+				add_button("Practice", open_practice)
 			if race.weekend.save_failed:
 				add_button("Retry save", retry_weekend_save)
 			add_button("New weekend", show_page.bind(Page.MEETING_SETUP))
-			add_button("Main menu", leave_weekend)
+			add_button("Quick Drive", leave_weekend)
 		Page.RACE_SETUP, Page.MEETING_SETUP:
 			var weekend := page == Page.MEETING_SETUP
 			if weekend:
-				add_button("Start qualifying", enter_weekend)
+				add_button("Start qualifying    £%d" % race.weekend.owner.WEEKEND, enter_weekend)
 			else:
-				add_button("Start race", start_race)
+				add_button("Start race    £%d" % race.weekend.owner.SINGLE, start_race)
 			for key: String in ["laps", "level"]:
 				var button := add_button("", change_race.bind(key, 1))
 				button.gui_input.connect(field_input.bind(button, key))
 			if weekend:
-				add_button("Free practice", enter_weekend.bind(true))
+				add_button("Practice", open_practice)
 				add_button("Back", leave_weekend)
 			else:
 				add_button("Back", leave_setup)
 			change_race("laps", 0)
 		Page.RESULTS:
-			if race.in_weekend:
+			if race.in_career:
+				add_button("Back to paddock", open_paddock)
+				if race.weekend.save_failed:
+					add_button("Retry save", retry_weekend_save)
+			elif race.in_weekend:
 				add_button("Weekend standings", weekend_menu)
 				if race.weekend.save_failed:
 					add_button("Retry save", retry_weekend_save)
 			else:
-				add_button("Race again", start_trial)
+				add_button("Race again    £%d" % race.weekend.owner.SINGLE, start_race)
 				add_button("Race setup", race_setup)
+				if race.weekend.save_failed:
+					add_button("Retry save", retry_weekend_save)
 			add_button("Main menu", open_title)
 		Page.GARAGE:
 			editor.open(race.driver)
@@ -257,7 +385,7 @@ func show_page(next: Page) -> void:
 			var corner := track.world_point(track.features.from_plan(Vector2(480, 566)))
 			frame_showroom(corner, Vector3(0.3, 1.6, 1), 74.0, Vector2(395, 370))
 			add_button("Start Time Trial", start_trial)
-			add_button("Back", show_page.bind(Page.TITLE))
+			add_button("Back", quick_drive)
 			add_button("Settings", open_settings)
 			for key: String in ["layout", "class"]:
 				var button := add_button("", change_trial.bind(key, 1))
@@ -266,10 +394,15 @@ func show_page(next: Page) -> void:
 		Page.PAUSE:
 			add_button("Resume", resume)
 			add_button("Restart", start_trial)
-			add_button("Kart handling", open_handling)
+			var handling := add_button("Class setup locked" if race.sprint else "Kart handling", open_handling)
+			handling.disabled = race.sprint != null
 			add_button("Settings", open_settings)
-			if race.in_weekend:
+			if race.in_career:
+				add_button("End practice" if race.practice else "Leave session", open_paddock)
+			elif race.in_weekend:
 				add_button("End practice" if race.practice else "Leave session", weekend_menu)
+			elif race.practice:
+				add_button("End practice", end_quick_practice)
 			add_button("Return to main menu", open_title)
 		Page.SETTINGS:
 			for key: String in GameSettings.OPTIONS:
@@ -293,7 +426,10 @@ func show_page(next: Page) -> void:
 				rows[i].focus_neighbor_bottom = rows[i].get_path_to(rows[3])
 			elif i == 3:
 				rows[i].focus_neighbor_top = rows[i].get_path_to(rows[0])
-	rows[0].grab_focus()
+	if page == Page.PAUSE and race.sprint:
+		rows[1].focus_neighbor_bottom = rows[1].get_path_to(rows[3])
+		rows[3].focus_neighbor_top = rows[3].get_path_to(rows[1])
+	rows[workshop.selection if page == Page.WORKSHOP else 0].grab_focus()
 	layout()
 
 func retry_weekend_save() -> void:
@@ -306,10 +442,19 @@ func layout() -> void:
 		return
 	menu_width = 510.0 if page in [Page.SETTINGS, Page.CONTROLLER] else 430.0
 	column.position = Vector2(54, 164 if page in [Page.SETTINGS, Page.CONTROLLER] else 268)
-	if page in [Page.RESULTS, Page.WEEKEND]:
+	if page == Page.PADDOCK:
+		menu_width = 554
+		column.position = Vector2(54, 244)
+	elif page == Page.WORKSHOP:
+		menu_width = 554
+		column.position = Vector2(54, workshop.top())
+	elif page in [Page.RESULTS, Page.WEEKEND]:
 		menu_width = 414
 		column.position = Vector2(925, 334 if page == Page.WEEKEND else 370)
-	elif page in [Page.RACE_SETUP, Page.MEETING_SETUP]:
+		if rows.size() > 3:
+			for row in rows:
+				row.custom_minimum_size.y = 43
+	elif page in [Page.RACE_SETUP, Page.MEETING_SETUP, Page.PRACTICE]:
 		menu_width = 530
 		column.position.y = 239
 	elif page == Page.GARAGE:
@@ -372,6 +517,10 @@ func edit_field(key: String, direction: int) -> void:
 
 func field_input(event: InputEvent, button: Button, key: String) -> void:
 	var change := change_trial if page == Page.TRACK_LOG else edit_field
+	if page == Page.PADDOCK:
+		change = paddock.adjust.bind(self)
+	if page == Page.WORKSHOP:
+		change = workshop.adjust.bind(self)
 	if page in [Page.RACE_SETUP, Page.MEETING_SETUP]:
 		change = change_race
 	if event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
@@ -403,8 +552,7 @@ func leave_garage(save: bool) -> void:
 		race.apply_driver(editor.draft)
 	else:
 		race.kart.model.apply_driver(race.driver)
-	show_page(Page.TITLE)
-	rows[5].grab_focus()
+	workshop.switch(self, workshop.Tab.KART, 6)
 
 func style(color: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -426,14 +574,13 @@ func add_button(title: String, action: Callable) -> Button:
 		race_day.place_button(button, rows.size())
 		rows.append(button)
 		return button
-	var compact := page in [Page.SETTINGS, Page.CONTROLLER]
+	var compact := page in [Page.SETTINGS, Page.CONTROLLER, Page.WORKSHOP, Page.PADDOCK]
 	button.custom_minimum_size.y = 40 if page == Page.SETTINGS else (45 if compact else 55)
 	button.add_theme_font_override("font", bold)
 	button.add_theme_font_size_override("font_size", 18 if compact else 21)
 	for state in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
 		var active: bool = state in ["focus", "pressed", "hover_pressed"]
-		var background := Color("143e56") if page in [Page.GARAGE, Page.RACE_SETUP, Page.RESULTS, Page.WEEKEND, Page.MEETING_SETUP] else PANEL
-		button.add_theme_stylebox_override(state, style(ORANGE if active else background))
+		button.add_theme_stylebox_override(state, style(ORANGE if active else PANEL))
 		if active:
 			button.add_theme_color_override("font_"+state+"_color", INK)
 	button.add_theme_color_override("font_color", PAPER)
@@ -533,15 +680,26 @@ func _input(event: InputEvent) -> void:
 		Page.CONTROLLER:
 			leave_controller()
 		Page.TRACK_LOG:
-			show_page(Page.TITLE)
+			quick_drive()
+		Page.QUICK_DRIVE:
+			leave_quick_drive()
+		Page.PRACTICE:
+			leave_practice_menu()
+		Page.PADDOCK:
+			open_title()
 		Page.RACE_SETUP:
 			leave_setup()
 		Page.MEETING_SETUP, Page.WEEKEND:
 			leave_weekend()
 		Page.RESULTS:
-			open_title()
+			if race.in_career:
+				open_paddock()
+			else:
+				open_title()
 		Page.GARAGE:
 			leave_garage(false)
+		Page.WORKSHOP:
+			workshop.back(self)
 		Page.HANDLING:
 			tuner.close_panel()
 
@@ -556,21 +714,33 @@ func word(at: Vector2, text: String, pixels: int, color: Color, font: Font = bol
 func _draw() -> void:
 	if race_day.visible:
 		return
+	if page == Page.PADDOCK:
+		paddock.draw(self)
+		return
+	if page == Page.WORKSHOP:
+		workshop.draw(self)
+		return
 	if page == Page.RESULTS:
 		draw_results()
 		return
 	if page == Page.WEEKEND:
 		WeekendView.standings(self, race.weekend)
 		return
-	if page in [Page.GARAGE, Page.RACE_SETUP, Page.MEETING_SETUP]:
+	if page in [Page.GARAGE, Page.RACE_SETUP, Page.MEETING_SETUP, Page.PRACTICE]:
 		draw_rect(Rect2(0, 0, 530, 720), race_day.NAVY)
 		draw_rect(Rect2(530, 0, 6, 720), race_day.ORANGE)
+		if page == Page.PRACTICE:
+			draw_practice_menu()
+			return
 		if page == Page.MEETING_SETUP:
 			WeekendView.briefing(self, race.weekend)
 		elif page == Page.RACE_SETUP:
 			draw_briefing()
 		else:
 			race_day_header()
+		if page != Page.GARAGE:
+			var balance := "Available   £%d" % race.weekend.owner.data.cash
+			word(Vector2(54, 222), entry_error if entry_error else balance, 16, ORANGE)
 		return
 	if not showroom.current:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.08, 0.09, 0.40))
@@ -580,11 +750,11 @@ func _draw() -> void:
 	draw_line(Vector2(edge+48,0),Vector2(edge-28,height),ORANGE,5,true)
 	var center := size.y*0.5
 	if page == Page.PAUSE:
-		var mode: String = "AI PRACTICE" if race.practice else race.trial.layout_name().to_upper()
+		var mode: String = race.trial.layout_name().to_upper()
 		if race.sprint:
 			mode = race.sprint.session_name.to_upper()
-		elif race.in_weekend:
-			mode = "FREE PRACTICE"
+		elif race.practice:
+			mode = "PRACTICE   /   " + Practice.LABELS[race.practice.mode].to_upper()
 		word(Vector2(54,center-188),"LARKHALL   /   " + mode,16,ORANGE)
 		word(Vector2(51,center-123),"Paused",54,PAPER,logo)
 	elif page in [Page.SETTINGS, Page.CONTROLLER]:
@@ -600,10 +770,30 @@ func _draw() -> void:
 		hint = "D-pad   Change       B   Back" if pad else "← →   Change       Esc   Back"
 	word(Vector2(55,height-36), hint, 15, MUTED)
 
+func draw_practice_menu() -> void:
+	word(Vector2(54,77), "LARKHALL    /    TRACK A    /    BAMBINO", 17, ORANGE)
+	word(Vector2(49,148), "Practice", 53, PAPER, logo)
+	word(Vector2(54,197), "Free running    /    No wear    /    Session timing", 17, race_day.PALE)
+	var choice := rows.find(get_viewport().gui_get_focus_owner())
+	var help := [
+		["Track to yourself", "Try a new setup or work on your braking."],
+		["Follow the blue kart", "Accelerate to start. Kart contact is off."],
+		["Ride along", "Watch the AI steer, accelerate and brake."],
+		["Back", "Return without starting a session."],
+	]
+	word(Vector2(54,523), help[choice][0], 20, ORANGE)
+	word(Vector2(54,554), help[choice][1], 17, PAPER)
+	if choice in [Practice.Mode.WITH_AI, Practice.Mode.WATCH_AI]:
+		word(Vector2(54,582), ("Xbox X" if pad else "G") + "   Switch between karts", 16, MUTED)
+	if entry_error or (practice_parent == Page.MEETING_SETUP and race.weekend.started):
+		word(Vector2(54,620), entry_error if entry_error else "Starting practice replaces the saved weekend.", 16, ORANGE)
+	word(Vector2(54,670), "D-pad   Navigate      A   Select      B   Back" if pad else "↑ ↓   Navigate      Enter   Select      Esc   Back", 16, MUTED)
+
 func draw_briefing() -> void:
 	word(Vector2(54, 77), "LARKHALL    /    TRACK A    /    BAMBINO", 17, ORANGE)
 	word(Vector2(49, 148), "Single Race", 53, PAPER, logo)
 	word(Vector2(54, 197), "8 karts     /     You start P5 in #%d" % race.driver.number, 20, race_day.PALE)
+	word(Vector2(54, 505), "Finish penalty-free for £15 in sponsorship.", 17, PAPER)
 	word(Vector2(54, 540), "START ON GREEN", 16, ORANGE)
 	word(Vector2(54, 574), "Hold the throttle as the lights fill.", 17, PAPER)
 	word(Vector2(54, 605), "Each reset or missed gate adds 2 seconds.", 17, PAPER)
@@ -617,7 +807,7 @@ func draw_results() -> void:
 	draw_rect(Rect2(875, 0, 405, 720), navy)
 	draw_rect(Rect2(875, 0, 6, 720), race_day.ORANGE)
 	word(Vector2(46, 67), "LARKHALL    /    TRACK A    /    BAMBINO", 18, navy)
-	word(Vector2(42, 136), grid.session_name if race.in_weekend else "Race results", 52, navy, logo)
+	word(Vector2(42, 136), grid.session_name if race.in_weekend or race.in_career else "Race results", 52, navy, logo)
 	for heading in [[64, "POS"], [131, "KART"], [220, "DRIVER"], [428, "BEST LAP"], [573, "LAP 1" if grid.qualifying else "PENALTY"], [704, "LAP 2" if grid.qualifying else "TOTAL"]]:
 		word(Vector2(heading[0], 190), heading[1], 15, navy)
 	for i in grid.standings.size():
@@ -642,14 +832,16 @@ func draw_results() -> void:
 		word(Vector2(704, y+33), result, 18, tint)
 	var note := "Totals include penalties. Karts still racing are ranked by distance."
 	if grid.qualifying:
-		note = "Best valid lap sets the Heat 1 grid. Drivers without a time start at the back."
+		note = "Best valid lap sets the %s grid. Drivers without a time start at the back." % ("final" if race.in_career else "Heat 1")
 	word(Vector2(46, 678), note, 16, navy)
-	if race.in_weekend:
-		WeekendView.save_status(self, race.weekend)
+	WeekendView.save_status(self, race.weekend)
+	word(Vector2(925, 342), entry_error if entry_error else grid.receipt, 15, ORANGE)
+	word(Vector2(1100, 110), "£%d" % race.weekend.owner.data.cash, 26, PAPER)
 	draw_texture_rect(race_day.LIGHT_CREST, Rect2(925, 57, 155, 72), false)
 	word(Vector2(925, 202), "%d LAPS    /    %s" % [grid.laps, Sprint.DIFFICULTIES[grid.difficulty].to_upper()], 18, ORANGE)
 	word(Vector2(919, 305), "P%d" % (grid.standings.find(grid.player)+1), 94, PAPER, logo)
-	word(Vector2(925, 670), "A   Select      B   Main menu" if pad else "Enter   Select     Esc   Main menu", 16, race_day.PALE)
+	var destination := "Paddock" if race.in_career else "Main menu"
+	word(Vector2(925, 670), ("A   Select      B   " if pad else "Enter   Select     Esc   ") + destination, 16, race_day.PALE)
 
 func draw_response(y: int, caption: String, value: float, signed_axis := false) -> void:
 	word(Vector2(55, y), caption, 17, PAPER)
@@ -663,7 +855,7 @@ func draw_response(y: int, caption: String, value: float, signed_axis := false) 
 
 func race_day_header() -> void:
 	word(Vector2(54, 76), "HMT RACING   /   #%d" % editor.draft.number, 18, ORANGE)
-	word(Vector2(49, 145), "Driver garage", 48, PAPER, logo)
+	word(Vector2(49, 145), "Driver profile", 48, PAPER, logo)
 	for i in 2:
 		var colour := editor.draft.shell if i == 0 else editor.draft.stripe
 		draw_circle(Vector2(496, 333+62*i), 12, DriverProfile.PALETTE[colour], true, -1, true)

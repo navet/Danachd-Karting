@@ -10,7 +10,7 @@ func capture() -> void:
 	race.get_node("Overlay/HandlingPanel").profile_path = ""
 	root.add_child(race)
 	var menus = race.get_node("Overlay/Menus")
-	menus.rows[2].grab_focus()
+	menus.quick_drive(2)
 	await shot("race-menu")
 	menus.race_setup()
 	await shot("race-setup")

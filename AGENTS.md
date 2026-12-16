@@ -1,6 +1,6 @@
 # HMT Karting
 
-HMT Karting is a Godot 4.8 GDScript project. Press **F5** and choose **Time Trial** to drive the orange #42 at Larkhall. The current handoff and manual checks are in [ROADMAP.md](ROADMAP.md).
+HMT Karting is a Godot 4.8 GDScript project. Press **F5** and choose **Start Career** for the Larkhall paddock or **Quick Drive → Time Trial** for solo laps. The current handoff and manual checks are in [ROADMAP.md](ROADMAP.md).
 
 ## Project structure
 
@@ -9,7 +9,7 @@ HMT Karting is a Godot 4.8 GDScript project. Press **F5** and choose **Time Tria
 | `kart/` | The fixed-step CharacterBody3D, editable club setup and visual steering adapter for the Blender-built Bambino. Physics consumes signed steering and separate throttle and brake strengths. |
 | `track/` | The hand-authored Larkhall centreline, kerbs, tyre walls, pits and paved-surface queries. The feature builder uses the aerial coordinates of the centreline. Tyre walls and buildings use physics layer 1. Four wheel probes read raised kerbs on layer 2 and road and banked verge geometry on layer 4. World units are metres. |
 | `camera/` | Fixed-heading orthographic follow camera, interpolation, speed look-ahead and reset snap. |
-| `race/` | The main scene and restart, ordered directional timing gates, fixed-step lap clock and per-layout personal best storage. |
+| `race/` | The main scene, race grids and lap timing. The career and standalone weekend share an owner profile and save together in `user://settings_weekend.cfg`. Each meeting tracks its own paid entry and progress. |
 | `ui/` | Title, pause, settings, handling panel and driving HUD. Menu preferences use `user://settings.cfg`. |
 | `tests/` | Godot CLI checks, including a reference lap through the live gameplay input path. |
 

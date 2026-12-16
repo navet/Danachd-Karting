@@ -10,16 +10,24 @@ func capture() -> void:
 	race.get_node("Overlay/HandlingPanel").profile_path = ""
 	root.add_child(race)
 	var menus = race.get_node("Overlay/Menus")
-	menus.rows[1].grab_focus()
+	menus.quick_drive(1)
 	await shot("ai-menu")
-	menus.start_practice()
+	menus.open_practice()
+	await shot("practice")
+	menus.start_practice(menus.Practice.Mode.SOLO)
+	await shot("practice-solo")
+	menus.end_quick_practice()
+	menus.open_practice()
+	menus.start_practice(menus.Practice.Mode.WITH_AI)
 	await shot("ai-grid")
 	Input.action_press("throttle")
 	for tick in 171:
 		await physics_frame
 	Input.action_release("throttle")
 	await shot("ai-follow")
-	race.practice.set_watch(true)
+	menus.end_quick_practice()
+	menus.open_practice()
+	menus.start_practice(menus.Practice.Mode.WATCH_AI)
 	for tick in 1600:
 		await physics_frame
 		if race.practice.pilot.controls.z > 0.10:
