@@ -6,18 +6,18 @@ Race the orange **#42 Bambino** against seven rivals at Larkhall, study an AI dr
 
 ## Get on track
 
-**[HMT Karting v0.3 Alpha](https://github.com/navet/Danachd-Karting/releases/tag/v0.3)** includes Race Weekend, two-stroke engine audio and the first Mac build.
+**[HMT Karting v0.4 Alpha](https://github.com/navet/Danachd-Karting/releases/tag/v0.4)** brings the Larkhall club career, shared garage and Quick Drive menu to Windows. The Mac download is still v0.3 and predates those changes.
 
 | Download | How to play |
 | --- | --- |
-| [macOS · Apple silicon and Intel](https://github.com/navet/Danachd-Karting/releases/download/v0.3/HMT.Karting.macOS.zip) | Unzip the download, move **HMT Karting.app** to Applications and open it. |
-| [Windows · 64-bit](https://github.com/navet/Danachd-Karting/releases/download/v0.3/HMT.Karting.exe) | Run **HMT.Karting.exe**. The game data is included. |
+| [Windows · 64-bit · v0.4](https://github.com/navet/Danachd-Karting/releases/download/v0.4/HMT.Karting.exe) | Run **HMT.Karting.exe**. The game data is included. |
+| [macOS · Apple silicon and Intel · v0.3](https://github.com/navet/Danachd-Karting/releases/download/v0.3/HMT.Karting.macOS.zip) | Unzip the download, move **HMT Karting.app** to Applications and open it. |
 
 The Mac alpha uses an ad-hoc signature and has no Apple notarisation. macOS may block the first launch. See [Apple's guidance on opening downloaded apps](https://support.apple.com/en-gb/102445). Native Mac playtesting is still outstanding.
 
 To play from source, open [project.godot](project.godot) in **Godot 4.8** with the Forward+ renderer and press **F5**.
 
-**New in the source build** — Choose **Start Career** for your first Larkhall club meeting or **Quick Drive** for standalone driving. The downloadable v0.3 alpha predates the career, shared garage and new menus.
+Choose **Start Career** for your first Larkhall club meeting or **Quick Drive** for standalone driving. Your garage and budget are shared across both.
 
 | [Main menu](art/previews/title.png) | [Career paddock](art/previews/career-paddock.png) |
 | --- | --- |
